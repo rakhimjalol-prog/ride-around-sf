@@ -1,3 +1,4 @@
+import { WEST, EAST, NORTH, SOUTH, inArea } from './area';
 /** The scooter: motor, hills, kerbs, walls. No drawing in here: robots run it many times faster than real time. */
 import type { Ctx } from './types'; import type { Solid } from './world'; import { GRASS, SAND, WATER, WOOD } from './tile';
 export const MPH = 2.23694, LONG = 1.12 /* wheelbase */, STEP = 1 / 120;
@@ -20,7 +21,13 @@ export class Ride {
   get forward() { return { x: Math.sin(this.yaw), z: -Math.cos(this.yaw) }; }
   /** Sets the scooter down. Without y: on the street that runs there, be it on a bridge or under one. A place where nobody can stand (in a house, a tree, the bay) becomes the nearest good one. */
   put(x: number, z: number, yaw = this.yaw, y?: number) {
-    this.ctx.foot?.end(); const W = this.ctx.world; let h = y ?? this.level(x, z); if (W.slot(x, z)?.data && !W.free(x, z, h, R + .04, true)) { const p = this.beside(x, z, yaw, h) ?? this.berth(x, z, yaw); if (p) { x = p.x; z = p.z; yaw = p.yaw; h = p.y; } }
+    this.ctx.foot?.end(); const W = this.ctx.world;
+    if (!inArea(x, z, 1)) {
+      x = clamp(x, WEST + 2, EAST - 2);
+      z = clamp(z, NORTH + 2, SOUTH - 2);
+      y = undefined;
+    }
+    let h = y ?? this.level(x, z); if (W.slot(x, z)?.data && !W.free(x, z, h, R + .04, true)) { const p = this.beside(x, z, yaw, h) ?? this.berth(x, z, yaw); if (p) { x = p.x; z = p.z; yaw = p.yaw; h = p.y; } }
     this.x = this.ax = x; this.z = this.az = z; this.yaw = yaw; this.speed = 0; this.steer = this.lean = this.vy = this.fy = this.bounce = this.stuck = this.side = this.walks = this.knock = this.swing = this.press = this.again = 0; this.apart = 9; this.blocked = ''; this.walk = null; this.y = this.by = W.ground(x, z, h).y; this.safe = { x, z, yaw }; this.odo = 0;
   }
   /** Height to look for ground from, at a place on the map: that of the street there. */
@@ -110,7 +117,7 @@ export class Ride {
   /** The nearest place in the lane of a street with room to stand and to ride off. */
   private berth(x: number, z: number, yaw: number): Berth | null {
     const G = this.ctx.graph, W = this.ctx.world, seen = new Set<number>(), list: { d: number; s: number; e: (typeof G.edges)[0] }[] = []; for (let r = 0; r < 5 && list.length < 6; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; for (const k of G.around(x + i * 64, z + j * 64)) { const e = G.edges[k]; if (seen.has(k) || !e.ride || e.tunnel) continue; seen.add(k); const s = G.on(e, x, z); if (s.dist < 330) list.push({ d: s.dist, s: s.s, e }); } } list.sort((a, b) => a.d - b.d);
-    for (const q of list.slice(0, 14)) for (const o of [0, 4, -4, 9, -9, 15, -15, 24, -24, 36, -36, 50, -50]) { const s = q.s + o; if (s < Math.min(q.e.sa, q.e.len / 2) || s > Math.max(q.e.len - q.e.sb, q.e.len / 2)) continue; const p = G.along(q.e, s), a = Math.cos(Math.atan2(p.dx, -p.dz) - yaw) >= 0 || q.e.oneway ? 1 : -1; for (const way of q.e.oneway ? [a] : [a, -a]) for (const l of [1, .6, .2, -.2]) { const b = G.lane(q.e, s, way as 1 | -1, l), y = (q.e.bridge ? G.level(q.e, s) : W.height(b.x, b.z)) + .3; if (!W.slot(b.x, b.z)?.data) return { ...b, y }; let ok = true; for (const m of [0, -.8, .8, 1.8, 3, 4.4]) { const u = b.x + Math.sin(b.yaw) * m, v = b.z - Math.cos(b.yaw) * m; if (!W.free(u, v, y + .2, R + .1, true)) { ok = false; break; } } if (ok) return { ...b, y }; } }
+    for (const q of list.slice(0, 14)) for (const o of [0, 4, -4, 9, -9, 15, -15, 24, -24, 36, -36, 50, -50]) { const s = q.s + o; if (s < Math.min(q.e.sa, q.e.len / 2) || s > Math.max(q.e.len - q.e.sb, q.e.len / 2)) continue; const p = G.along(q.e, s), a = Math.cos(Math.atan2(p.dx, -p.dz) - yaw) >= 0 || q.e.oneway ? 1 : -1; for (const way of q.e.oneway ? [a] : [a, -a]) for (const l of [1, .6, .2, -.2]) { const b = G.lane(q.e, s, way as 1 | -1, l), y = (q.e.bridge ? G.level(q.e, s) : W.height(b.x, b.z)) + .3; if (!inArea(b.x, b.z, 1)) continue; if (!W.slot(b.x, b.z)?.data) return { ...b, y }; let ok = true; for (const m of [0, -.8, .8, 1.8, 3, 4.4]) { const u = b.x + Math.sin(b.yaw) * m, v = b.z - Math.cos(b.yaw) * m; if (!W.free(u, v, y + .2, R + .1, true)) { ok = false; break; } } if (ok) return { ...b, y }; } }
     return null;
   }
   /** Back onto the nearest street, in the lane, with room ahead. */

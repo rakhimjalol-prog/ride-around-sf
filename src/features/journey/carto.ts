@@ -1,3 +1,4 @@
+import { WEST, EAST, NORTH, SOUTH } from '../../core/area';
 /** Draws the city as a map on a 2D canvas: the shaded paper of public/journey/paper.webp, houses, streets, cable lines, names. The dial and the big map both use it. */
 import type { Ctx } from '../../core/types'; import type { Edge } from '../../core/graph'; import { bitmap } from '../../core/image';
 export interface View { x: number; z: number; /** Pixels to the metre. */ k: number; w: number; h: number; dpr: number }
@@ -34,6 +35,14 @@ export class Carto {
     g.strokeStyle = 'rgba(166,58,40,.85)'; g.lineWidth = Math.max(1.1, 1.15 / k); if (k > .06) for (const b of this.cable.values()) if (seen(b)) g.stroke(b.path);
     // the paper ends in open water, without an edge
     const S = 1100, L = -7680, T = -7168, R = 7680, B = 7680; for (const [on, ax, az, bx, bz, x, z, w, h] of [[z0 < T + S, 0, T, 0, T + S, x0, z0 - 9, x1 - x0, T + S - z0 + 9], [z1 > B - S, 0, B, 0, B - S, x0, B - S, x1 - x0, z1 - B + S + 9], [x0 < L + S, L, 0, L + S, 0, x0 - 9, z0, L + S - x0 + 9, z1 - z0], [x1 > R - S, R, 0, R - S, 0, R - S, z0, x1 - R + S + 9, z1 - z0]] as const) if (on) { const f = g.createLinearGradient(ax, az, bx, bz); f.addColorStop(0, '#8fb3ba'); f.addColorStop(.12, 'rgba(143,179,186,.97)'); f.addColorStop(1, 'rgba(143,179,186,0)'); g.fillStyle = f; g.fillRect(x, z, w, h); }
+    // Mark the riding boundary on the full map, phone and scooter dial.
+    if (x0 < WEST || x1 > EAST || z0 < NORTH || z1 > SOUTH) {
+      g.beginPath(); g.rect(x0, z0, x1 - x0, z1 - z0);
+      g.rect(WEST, NORTH, EAST - WEST, SOUTH - NORTH);
+      g.fillStyle = 'rgba(21,42,49,.68)'; g.fill('evenodd');
+      g.strokeStyle = '#fffaf0'; g.lineWidth = 2 / k;
+      g.strokeRect(WEST, NORTH, EAST - WEST, SOUTH - NORTH);
+    }
   }
   /** Streets joined end to end, for writing their names along. */
   private join() {
@@ -45,7 +54,7 @@ export class Carto {
   /** The way of the car one has called: points x z x z .. as a blue line. */
   way(g: CanvasRenderingContext2D, l: number[], X: (x: number) => number, Y: (z: number) => number, wide: number) { g.beginPath(); for (let k = 0; k < l.length; k += 2) if (k) g.lineTo(X(l[k]), Y(l[k + 1])); else g.moveTo(X(l[0]), Y(l[1])); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#fffaf0'; g.lineWidth = wide + 3; g.stroke(); g.strokeStyle = '#1c6fd1'; g.lineWidth = wide; g.stroke(); }
   names(g: CanvasRenderingContext2D, v: View, taken: number[][] = []) {
-    const { k, dpr } = v, sx = (x: number) => (x - v.x) * k + v.w / 2, sz = (z: number) => (z - v.z) * k + v.h / 2, free = (x: number, y: number, w: number, h: number) => { for (const b of taken) if (Math.abs(b[0] - x) < b[2] + w && Math.abs(b[1] - y) < b[3] + h) return false; taken.push([x, y, w, h]); return true; }; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const { k, dpr } = v, sx = (x: number) => (x - v.x) * k + v.w / 2, sz = (z: number) => (z - v.z) * k + v.h / 2, free = (x: number, y: number, w: number, h: number) => { if (x < sx(WEST) || x > sx(EAST) || y < sz(NORTH) || y > sz(SOUTH)) return false; for (const b of taken) if (Math.abs(b[0] - x) < b[2] + w && Math.abs(b[1] - y) < b[3] + h) return false; taken.push([x, y, w, h]); return true; }; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     // neighborhoods first, streets around them
     if (k < .95) for (const h of this.hoods) { const size = Math.min(19, Math.max(11, 7 + h.r * k * .055)), x = sx(h.x), y = sz(h.z); if (h.r * k < 24 || x < -80 || y < -20 || x > v.w + 80 || y > v.h + 20) continue; g.font = `650 ${size.toFixed(1)}px ${FONT}`; const w = g.measureText(h.name).width / 2; if (w > h.r * k * 1.25 + 14 || !free(x, y, w + 5, size * .62 + 3)) continue; g.strokeStyle = 'rgba(247,239,223,.72)'; g.lineWidth = 3.4; g.strokeText(h.name, x, y); g.fillStyle = 'rgba(23,41,44,.86)'; g.fillText(h.name, x, y); }
     const low = k > .95 ? 1 : k > .42 ? 2 : k > .17 ? 3 : k > .1 ? 4 : 9; if (low > 5) return; this.chains ??= this.join(); const size = k > .9 ? 12.5 : 11; g.font = `600 ${size}px ${FONT}`; g.strokeStyle = 'rgba(255,252,244,.92)'; g.lineWidth = 3; g.fillStyle = 'rgba(38,52,54,.95)'; const last = new Map<string, number[][]>(); let drawn = 0;

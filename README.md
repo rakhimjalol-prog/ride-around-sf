@@ -4,7 +4,7 @@
 
 **Ride an e-scooter around the real San Francisco, in your browser: [ridearoundsf.com](https://ridearoundsf.com)**
 
-Every street is in it, all 1,190 miles, with 164,552 buildings and 349,177 trees, in the places where they really are. It is built from OpenStreetMap, the city's open data and laser surveys from the air. Most shops carry their real names, and the map finds any address, corner, shop or place.
+This version covers northern San Francisco, including the Golden Gate Bridge, the waterfront and downtown. The playable area uses 565 of 2,254 city tiles (37.0 km² including water). The full source data stays in `public/` for distant scenery and future changes. Adjust the tile boundaries in [src/core/area.ts](src/core/area.ts).
 
 Inspired by [bikearoundnyc.com](https://bikearoundnyc.com) by [@anmoltukrel](https://x.com/anmoltukrel); no code or models were taken from it. Made in 23.7 hours with Claude Opus 5.6 and 69 agents, most of which had one small job.
 
@@ -15,9 +15,12 @@ Inspired by [bikearoundnyc.com](https://bikearoundnyc.com) by [@anmoltukrel](htt
 
 That is all: the finished city is in `public/`. It needs a browser with WebGPU or WebGL 2.
 
-    npx vite build         # finished game in dist/, any static host can serve it
+    npm run build          # type-check and build northern SF in dist/
+    node tools/area.mjs --dist  # check the production map in Chrome
     npm run check          # types
     npm run robot          # a robot rider that looks for places to get stuck, 2 to 4 minutes (needs Google Chrome)
+
+Deploy only `dist/`. [tools/region.mjs](tools/region.mjs) selects the tiles, rebuilds the street graph and its references, and trims search, shops, buildings, trees and street furniture before compression. The build retains shared assets, regional terrain, background maps, bridge geometry and some citywide feature layers. The development server still reads the original files from `public/`.
 
 Keys: W go, A D steer, S or Space brake and then back up, Shift kick, drag to look, M map, T phone (call a Waymo), Esc pause, G hold on to a cable car.
 

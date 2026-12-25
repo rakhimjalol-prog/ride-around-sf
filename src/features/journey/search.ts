@@ -1,3 +1,4 @@
+import { inArea, insideRoad } from '../../core/area';
 /** The search on the big map: addresses, streets, corners, shops, companies, buildings, parks and other places, found while one types. All of it happens here in the page: what is typed is sent nowhere and kept nowhere. Files: search.bin (pipeline/x_search.py) shops.bin (pipeline/x_shops.py) and firms.bin (pipeline/x_firms.py), fetched when the search is first used. */
 import { loadPacked } from '../../core/pack'; import type { Ctx } from '../../core/types'; import { T as TILE } from '../../core/tile'; import { hoodName, short, street as called, type Carto } from './carto'; import type { Pick, Place } from './map';
 /** What a spot is: the order of KINDS in pipeline/x_search.py. What a shop is: the order of TRADES there and in features/shops/list.ts. */
@@ -32,7 +33,7 @@ export class Search {
   }
   private streets() {
     if (this.roads) return; const by = new Map<string, Road>(), G = this.ctx.graph; for (const e of G.edges) { if (!e.name || /Bus Rapid Transit/.test(e.name)) continue; let r = by.get(e.name); if (!r) { const n = norm(e.name); by.set(e.name, r = { n, stem: stem(n), title: e.name, nodes: new Set(), x: 0, z: 0, len: 0, at: 0, count: 0 }); } r.nodes.add(e.a).add(e.b); r.len += e.len; }
-    const best = new Map<string, number>(); for (const e of G.edges) { const r = by.get(e.name); if (!r || !e.ride || e.tunnel || e.len <= (best.get(e.name) ?? 0)) continue; best.set(e.name, e.len); const p = G.along(e, e.len / 2); r.x = p.x; r.z = p.z; } this.roads = [...by.values()].filter(r => best.has(r.title));
+    const best = new Map<string, number>(); for (const e of G.edges) { const r = by.get(e.name); if (!r || !e.ride || !insideRoad(e.pts, 10) || e.tunnel || e.len <= (best.get(e.name) ?? 0)) continue; best.set(e.name, e.len); const p = G.along(e, e.len / 2); r.x = p.x; r.z = p.z; } this.roads = [...by.values()].filter(r => best.has(r.title));
   }
   /** Streets that a piece of text may mean, the likeliest first; with a slip of the pen if nothing else fits. */
   private road(q: string, numbers = false): Road[] {
@@ -45,7 +46,7 @@ export class Search {
   private number(r: Road, n: number) { let best = -1, d = 1e9; for (let k = r.at; k < r.at + r.count; k++) { const q = Math.abs(this.num[k] - n) + ((this.num[k] ^ n) & 1 ? 2.5 : 0); if (q < d) { d = q; best = k; } } return best < 0 ? null : { n: this.num[best], x: this.ax[best], z: this.az[best] }; }
   /** Up to `most` answers, the likeliest first. */
   find(text: string, most = 7): Pick[] {
-    if (!this.roads) this.streets(); const t = text.split(',')[0].replace(/\b(apt|apartment|unit|suite|ste|#)\s*\S*$/i, ' ').trim(), out: Pick[] = [], had = new Set<string>(), put = (p: Pick) => { const k = `${p.title}|${p.line}`; if (!had.has(k) && out.length < most) { had.add(k); out.push(p); } }; if (!plain(t)) return out;
+    if (!this.roads) this.streets(); const t = text.split(',')[0].replace(/\b(apt|apartment|unit|suite|ste|#)\s*\S*$/i, ' ').trim(), out: Pick[] = [], had = new Set<string>(), put = (p: Pick) => { if (!inArea(p.x, p.z, 1)) return; const k = `${p.title}|${p.line}`; if (!had.has(k) && out.length < most) { had.add(k); out.push(p); } }; if (!plain(t)) return out;
     // a corner: two streets that meet
     const two = t.split(/\s*(?:&|\/|\+|@|\band\b|\bat\b)\s*/i).filter(s => plain(s)); if (two.length === 2) { const [A, B] = two.map(s => this.road(norm(s)).slice(0, 14)), G = this.ctx.graph; for (const a of A) for (const b of B) { if (a === b || out.length >= most) continue; const l: [number, number][] = []; for (const n of a.nodes) if (b.nodes.has(n)) { const x = G.nx[n], z = G.nz[n]; if (!l.some(q => Math.hypot(q[0] - x, q[1] - z) < 120)) l.push([x, z]); } for (const [x, z] of l.slice(0, 2)) put({ kind: 'corner', x, z, title: `${short(a.title)} and ${short(b.title)}`, line: this.hood(x, z), on: a.title }); } if (out.length) return out; }
     // an address: a number and a street. "24th Street" is none, "24 Street" neither

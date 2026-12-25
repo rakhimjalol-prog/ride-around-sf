@@ -1,8 +1,9 @@
+import { keepTile, inArea } from './src/core/area';
 import { defineConfig, type Plugin } from 'vite'; import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'; import { resolve } from 'node:path'; import { all, early } from './src/features/landmarks/list';
 /** What the flight in needs, in the order of asking, and the features it shows (FLIGHT in main.ts). */
 const FIRST = ['world/index.json', 'world/graph.bin', 'world/far.bin', 'bridges/bridges.bin', 'far/hills.bin', 'far/things.bin', 'far/city.webp', 'far/bay.webp', 'far/shore.webp', 'far/waves.webp', 'bridges/concrete.webp', 'bridges/asphalt.webp'], FLIGHT = ['light', 'far', 'bridges', 'journey', 'landmarks'];
 /** The ground under those landmarks which stand on it from the first look (landmarks/worker.ts reads the same tiles). */
-const under = () => [...new Set(all.filter(early).flatMap(({ x, z, land: r }) => { const out: string[] = []; if (r) for (let i = Math.floor((x - r) / 256); i <= Math.floor((x + r) / 256); i++) for (let j = Math.floor((z - r) / 256); j <= Math.floor((z + r) / 256); j++) out.push(`world/tiles/${i}_${j}.bin`); return out; }))].filter(f => existsSync(resolve(import.meta.dirname, 'public', f)));
+const under = () => [...new Set(all.filter(early).flatMap(({ x, z, land: r }) => { const out: string[] = []; if (r) for (let i = Math.floor((x - r) / 256); i <= Math.floor((x + r) / 256); i++) for (let j = Math.floor((z - r) / 256); j <= Math.floor((z + r) / 256); j++) if (keepTile([i, j])) out.push(`world/tiles/${i}_${j}.bin`); return out; }))].filter(f => existsSync(resolve(import.meta.dirname, 'public', f)));
 /** Then what the streets need: all pictures and models of these folders, in the order of STREET in main.ts. What comes after the landing (cars, people, sounds) is not asked for here: it would hold these up. */
 const STREET = ['trees', 'blocks', 'ground', 'houses', 'shops', 'furniture', 'rider'], street = () => STREET.flatMap(d => { try { return readdirSync(resolve(import.meta.dirname, 'public', d)).map(f => `${d}/${f}`).filter(f => /(?<!\.s)\.(webp|png|bin)$/.test(f) && f !== 'ground/marks.bin' && statSync(resolve(import.meta.dirname, 'public', f)).size > 20000); } catch { return []; } });
 /** One list after the other, before any of the game's code runs: the code itself, then what the flight needs three at a time (all at once they would all arrive last, and the page could not begin with any of them), then the rest four at a time, so that the line stays open for whatever is asked in between. A small worker does it, because the page itself is busy. Whoever needs a file later finds it in the browser's cache. */
@@ -21,8 +22,11 @@ function head(): Plugin {
   } } };
 }
 /** Smaller data files in the finished build. */
-function smaller(): Plugin { let out = ''; return { name: 'scoot-squeeze', apply: 'build', configResolved(c) { out = resolve(c.root, c.build.outDir); }, closeBundle: { order: 'post', sequential: true, async handler(broken?: Error) { if (broken) return; const { squeeze } = await import('./tools/squeeze.mjs' as string); await squeeze(out);
+function smaller(): Plugin { let out = '', src = ''; return { name: 'scoot-squeeze', apply: 'build', configResolved(c) { out = resolve(c.root, c.build.outDir); src = c.publicDir; }, closeBundle: { order: 'post', sequential: true, async handler(broken?: Error) { if (broken) return;
+  const { region } = await import('./tools/region.mjs' as string);
+  region(src, out, keepTile, inArea);
+  const { squeeze } = await import('./tools/squeeze.mjs' as string); await squeeze(out);
   const size = (f: string) => { try { return statSync(resolve(out, f)).size; } catch { return 0; } }, has = new Set(SMALL), sum = (small: boolean) => asked.reduce((n, f) => n + size(small && has.has(f.slice(0, -5)) ? f.slice(0, -5) + '.s.webp' : f), 0), page = resolve(out, 'index.html'), html = readFileSync(page, 'utf8'); if (!html.includes(BYTES)) throw new Error('no place for the number of bytes in the page'); writeFileSync(page, html.replace(BYTES, `[${sum(false)},${sum(true)}]`));
 } } }; }
 // noDiscovery: many test servers run side by side and must not rebuild the shared cache under each other. Workers come in one piece each: six of them start at the same time, and pieces would arrive one after the other
-export default defineConfig({ base: './', plugins: [head(), smaller()], build: { target: 'es2023', chunkSizeWarningLimit: 4000 }, worker: { format: 'es', rolldownOptions: { output: { codeSplitting: false } } } as any, optimizeDeps: { noDiscovery: true, include: ['three', 'three/webgpu', 'three/tsl', 'earcut'] } });
+export default defineConfig({ base: './', plugins: [head(), smaller()], build: { copyPublicDir: false, target: 'es2023', chunkSizeWarningLimit: 4000 }, worker: { format: 'es', rolldownOptions: { output: { codeSplitting: false } } } as any, optimizeDeps: { noDiscovery: true, include: ['three', 'three/webgpu', 'three/tsl', 'earcut'] } });

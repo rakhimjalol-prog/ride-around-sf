@@ -36,3 +36,18 @@ export async function squeeze(dist) {
   console.log(`squeezed ${all.length} files: ${(was / 1e6).toFixed(1)} -> ${(now / 1e6).toFixed(1)} MB in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await squeeze(process.argv[2]);
+
+// Reuse the same binary layout for the regional build before compression.
+export function editPacked(file) {
+  const packet = read(file), { meta, a } = packet;
+  const data = Object.fromEntries(Object.entries(a).map(([key, [type, raw]]) =>
+    [key, new KIND[type](raw.buffer, raw.byteOffset, raw.length / KIND[type].BYTES_PER_ELEMENT)]));
+  return { meta, data, save() {
+    for (const [key, v] of Object.entries(data)) {
+      const type = a[key][0];
+      if (!(v instanceof KIND[type])) throw new Error(`Wrong type for ${file}:${key}`);
+      a[key] = [type, new Uint8Array(v.buffer, v.byteOffset, v.byteLength), v.length];
+    }
+    writeFileSync(file, gzipSync(bytes(packet, {})));
+  } };
+}

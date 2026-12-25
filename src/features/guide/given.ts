@@ -1,6 +1,8 @@
+import { inArea } from '../../core/area';
 /** The route in the address of the page, if there is one: https://ridearoundsf.com/#ride=.. (made at https://ridearoundsf.com/routes/). And where a ride along it begins. */
 import type { Ctx } from '../../core/types'; import { stand, type Stand } from '../journey/spots'; import { at, decode } from './way';
-export const given = decode(/^#ride=(.+)$/.exec(location.hash)?.[1] ?? '');
+const route = decode(/^#ride=(.+)$/.exec(location.hash)?.[1] ?? '');
+export const given = route && route.x.every((x, k) => inArea(x, route.z[k], 1)) ? route : null;
 /** Another route put into the address of a page that is open: from the beginning. */
 if (typeof addEventListener === 'function') addEventListener('hashchange', () => { if (/^#ride=/.test(location.hash)) location.reload(); });
 /** In the right-hand lane at the beginning of the route, looking along it; on a path just on the path. From a place on a bridge back to where the bridge begins. Null without a route, or if none of it lies in the city of the game. */

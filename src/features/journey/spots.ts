@@ -1,7 +1,8 @@
+import { insideRoad } from '../../core/area';
 /** Finds the place on a street where the rider will stand, and the way the camera comes down to it. */
 import type { Ctx } from '../../core/types'; import type { Edge } from '../../core/graph'; import { ROAD, WATER } from '../../core/tile';
 export interface Stand { x: number; z: number; yaw: number; edge?: Edge; s: number; dir: 1 | -1; /** How far to the right of the middle line of the edge. */ off: number }
-const ANY = (e: Edge) => e.ride && !e.tunnel && !/motorway/.test(e.cls);
+const ANY = (e: Edge) => e.ride && insideRoad(e.pts, 10) && !e.tunnel && !/motorway/.test(e.cls);
 /** On the right-hand side of the nearest street, clear of the crossing. look (radians) picks the direction when the street has two. on: the street it has to be, if that is near; back: so many metres before the place, to see it ahead. */
 export function stand(ctx: Ctx, x: number, z: number, look?: number, on?: string, back = 0): Stand {
   const G = ctx.graph; let best = null as ReturnType<typeof G.nearest>; const ok = (e: Edge) => ANY(e) && !/path|cycleway|pedestrian/.test(e.cls); for (const test of on ? [(e: Edge) => ok(e) && e.name === on, ok, ANY] : [ok, ANY]) for (const r of [0, 60, 130, 260]) { if (best) break; const n = r ? Math.ceil(r / 60) : 0; for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const s = G.nearest(x + i * 60, z + j * 60, 60, test); if (!s) continue; s.dist = Math.hypot(s.x - x, s.z - z); if (!best || s.dist < best.dist) best = s; } }

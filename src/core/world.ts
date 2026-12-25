@@ -1,3 +1,4 @@
+import { WEST, EAST, NORTH, SOUTH, inArea } from './area';
 /** Loads the city around the camera and answers questions about it: how high, what surface, what is in the way. */
 import { Group, type Object3D } from 'three'; import type { Ctx, Feature, Tile, TileView } from './types'; import { TileData, T, lift, WATER } from './tile'; import { blocks, taken } from './taken'; import { lean } from './image'; import { hire } from './net';
 export interface Solid { x: number; z: number; r: number; kind: string; ref?: any; /** Height it stands at; left out: at any height. */ y?: number }
@@ -74,7 +75,9 @@ export class World {
   /** Squares of landmarks that lie above the ground, on a car park say: height at a place, or null. People of the map walk on them, not under them. */ squares: ((x: number, z: number) => number | null)[] = [];
   square(x: number, z: number): number | null { for (const f of this.squares) { const h = f(x, z); if (h !== null) return h; } return null; }
   /** What a wheel at height y rolls on. */
-  ground(x: number, z: number, y = 1e3): { y: number; cls: number; deck: boolean } { const t = this.slot(x, z)?.data, land = this.height(x, z), c = !t ? this.have.has(`${Math.floor(x / T)}_${Math.floor(z / T)}`) ? 0 : WATER : land < SEA && t.surface(x, z) ? WATER : t.surface(x, z), h = land + lift(c) - (t && c !== 0 ? t.drop(x, z) : 0), q = this.ctx.graph.deck(x, z, y); let d: { y: number } | null = q; for (const f of this.floors) { const v = f(x, z, y); if (v !== null && v > (d?.y ?? -1e9)) d = { y: v }; } return d && (d.y > h - .3 || c === WATER) ? { y: d === q && q!.past && c !== WATER ? Math.max(d.y, h) : d.y, cls: 0, deck: true } : { y: h, cls: c, deck: false }; }
+  ground(x: number, z: number, y = 1e3): { y: number; cls: number; deck: boolean } {
+    if (!inArea(x, z)) return { y: this.height(x, z), cls: WATER, deck: false };
+    const t = this.slot(x, z)?.data, land = this.height(x, z), c = !t ? this.have.has(`${Math.floor(x / T)}_${Math.floor(z / T)}`) ? 0 : WATER : land < SEA && t.surface(x, z) ? WATER : t.surface(x, z), h = land + lift(c) - (t && c !== 0 ? t.drop(x, z) : 0), q = this.ctx.graph.deck(x, z, y); let d: { y: number } | null = q; for (const f of this.floors) { const v = f(x, z, y); if (v !== null && v > (d?.y ?? -1e9)) d = { y: v }; } return d && (d.y > h - .3 || c === WATER) ? { y: d === q && q!.past && c !== WATER ? Math.max(d.y, h) : d.y, cls: 0, deck: true } : { y: h, cls: c, deck: false }; }
   private obstacles(t: TileData): Near {
     const seg: number[] = [], fat: number[] = [], who: number[] = [], box: number[] = [], run: number[] = [], cells = new Map<number, number[]>(), round: Solid[] = [], rcell = new Map<number, number[]>(), tie: number[] = [], pair: number[] = [], own: number[] = [], tcell = new Map<number, number[]>(), ends: number[] = [], ecell = new Map<number, number[]>(), a = t.a, put = (m: Map<number, number[]>, x: number, z: number, v: number) => { const k = (Math.floor(x / B) + 4096) * 8192 + Math.floor(z / B) + 4096, l = m.get(k); if (l) { if (l[l.length - 1] !== v) l.push(v); } else m.set(k, [v]); };
     const line = (x0: number, z0: number, x1: number, z1: number, f: number, w: number) => { const id = fat.length, l = Math.hypot(x1 - x0, z1 - z0), m = Math.ceil(l / 4) + 1; seg.push(x0, z0, x1, z1); fat.push(f); who.push(w); for (let s = 0; s <= m; s++) put(cells, x0 + (x1 - x0) * s / m, z0 + (z1 - z0) * s / m, id); };
@@ -109,6 +112,16 @@ export class World {
       }
       for (const o of this.moving) { if (o.y !== undefined && y !== undefined && Math.abs(o.y - y) > 3) continue; const ox = x - o.x, oz = z - o.z, R = r + o.r; if (Math.abs(ox) > R || Math.abs(oz) > R) continue; const d = Math.hypot(ox, oz); if (d < R && d > 1e-6) { x += ox / d * (R - d); z += oz / d * (R - d); nx += ox / d; nz += oz / d; moved = true; hit = o; } }
       if (!moved) break;
+    }
+    // A solid edge lets riders slide along the boundary, even on bridge decks.
+    if (!inArea(x, z, r)) {
+      const u = Math.max(WEST + r, Math.min(EAST - r, x));
+      const v = Math.max(NORTH + r, Math.min(SOUTH - r, z));
+      if (x !== u || z !== v) {
+        nx = u - x; nz = v - z;
+        hit = { kind: 'wall', x, z, r: 0 };
+        x = u; z = v;
+      }
     }
     const l = Math.hypot(nx, nz) || 1; return { x, z, nx: nx / l, nz: nz / l, hit };
   }
