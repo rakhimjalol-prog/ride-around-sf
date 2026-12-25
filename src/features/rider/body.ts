@@ -46,7 +46,7 @@ export class Body {
         const out = sm(0, .7, k), y0 = s.y; s.x += (.205 - s.x) * out; s.z += (z - s.z) * k; s.y = y0 + (up - y0) * k + .10 * Math.sin(Math.PI * k); yaw = -(l.yaw + .06) * k; tip *= k;
       }
       if (q.gone > .001) {      // off: the foot on that side goes down beside the deck, the other one follows
-        const first = (i ? 1 : -1) === q.side, u = first ? sm(0, .75, q.gone) : sm(.45, 1.3, q.gone), w = Math.sin(Math.PI * u); s.x += (q.side * (first ? .44 : .25) - s.x) * u; s.z += ((first ? -.06 : .06) - s.z) * u; s.y += (.006 - s.y) * u + w * .07; yaw = -(l.yaw + q.side * .12) * u; tip = -.4 * w;
+        const first = (i ? 1 : -1) === q.side, u = first ? sm(0, .75, q.gone) : sm(.45, 1.3, q.gone), w = Math.sin(Math.PI * u); s.x += (q.side * (first ? .62 : .25) - s.x) * u; s.z += ((first ? -.06 : .06) - s.z) * u; s.y += (.006 - s.y) * u + w * .07; yaw = -(l.yaw + q.side * .12) * u; tip = -.4 * w;
       }
       q1.setFromAxisAngle(Y, yaw); q2.setFromAxisAngle(X, tip); q1.multiply(q2); d.set(0, 0, tip < 0 ? -.105 : .10).applyQuaternion(q3.setFromAxisAngle(Y, l.yaw)); a.copy(l.sole).add(d); about(F, q1, b.copy(a)); F.elements[12] += s.x - l.sole.x; F.elements[13] += s.y - l.sole.y; F.elements[14] += s.z - l.sole.z;
       const an = this.r.copy(l.an).applyMatrix4(F), hx = an.x - l.hip.x - hipShift.x, hz = an.z - l.hip.z - hipShift.z, R = (l.l1 + l.l2) * .992; low = Math.min(low, an.y + Math.sqrt(Math.max(.05, R * R - hx * hx - hz * hz)) - l.hip.y);

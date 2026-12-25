@@ -6,9 +6,15 @@ export type Gait = 'stand' | 'walk' | 'run' | 'jump' | 'fall' | 'land';
 /** Metres a second; how fast the speed changes: starting, stopping, in the air. */ export const WALKS = 1.5, RUNS = 5; const PUSH = 9, STOP = 13, AIR = 3;
 /** Pull and take-off speed: .55 m high, .6 s in the air. */ const G = 12, UP = Math.sqrt(2 * G * .55);
 /** Half the width of the body; the highest step it climbs; the deepest drop it takes (no deeper than a jump gets it back up); the steepest land up and down. */ const R = .25, STEP = .45, DROP = .9, STEEP = 1.1, SHEER = 1.3;
-/** Seconds for stepping off and on; seconds of being wedged before he helps himself. */ const T = .7, WEDGED = 1.2; /** 6 mph. */ const SLOW = 2.7; /** Seconds of pushing straight against a car or a wall before he goes round it; how far he looks for its end. */ const LEAN = { car: .3, wall: .7 }, ROUND = { car: 3.4, wall: 7 };
+/** Seconds for stepping off and on; seconds of being wedged before he helps himself. */ const T = .7, DISMOUNT = .45, WEDGED = 1.2; /** 6 mph. */ const SLOW = 2.7; /** Seconds of pushing straight against a car or a wall before he goes round it; how far he looks for its end. */ const LEAN = { car: .3, wall: .7 }, ROUND = { car: 3.4, wall: 7 };
 const { abs, atan2, ceil, cos, hypot, max, min, sin, sign, PI } = Math, clamp = (v: number, a: number, b: number) => min(max(v, a), b), wrap = (a: number) => atan2(sin(a), cos(a)), smooth = (k: number) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
-/** Length of a step at a speed: 74 cm strolling, 1.7 m at a run. */ const pace = (v: number) => v < 1.8 ? .42 + .215 * v : .807 + (v - 1.8) * .28;
+/** Shorter steps on slopes keep the downhill heel within reach. The
+ * animation and footfall events must use the same distance per cycle. */
+export function stride(v: number, grade: number) {
+  const length = v < 1.8 ? .42 + .215 * v : .807 + (v - 1.8) * .28;
+  const walking = clamp((2.4 - v) / .6, 0, 1);
+  return 2 * length * (1 - walking * min(.16, .07 + abs(grade) * .55));
+}
 /** Sent again and again, never new ones. */ const FALL = { x: 0, z: 0, cls: 0, run: false, left: false }, LANDED = { hard: 0 };
 export class Foot {
   /** True from the moment the player steps off until a foot is back on a deck. */ on = false;
@@ -30,6 +36,9 @@ export class Foot {
   leave(): boolean {
     if (this.on || this.act || this.ctx.ride.locked) return false; if (abs(this.ctx.ride.speed) > SLOW) { this.act = 'brake'; this.at = 0; this.ctx.input.rest = true; return true; } return this.down();
   }
+  /** The sideways transfer ends before the scooter finishes settling. */
+  get dismounting() { return this.act === 'off' && this.at < DISMOUNT; }
+  get landing(): Readonly<Spot> { return this.b; }
   private down(): boolean {
     const r = this.ctx.ride, s = sin(r.yaw), c = -cos(r.yaw), b = this.b; let ok = false; this.act = ''; this.ctx.input.rest = false;
     for (const side of [-1, 1]) { for (const o of [.1, -.25, .45]) { const x = r.x + s * o - c * side * .62, z = r.z + c * o + s * side * .62; if (!this.clear(x, z, r.y) || !this.clear(r.x + s * o - c * side * .4, r.z + c * o + s * side * .4, r.y)) continue; b.x = x; b.z = z; ok = true; break; } if (ok) break; }
@@ -49,10 +58,10 @@ export class Foot {
   step(dt: number): boolean {
     const r = this.ctx.ride; if (!this.on) { if (this.act === 'brake') { this.at += dt; if (abs(r.speed) < SLOW || this.at > 6) { if (!this.down()) { if (abs(r.speed) > .1 && this.at < 6) { this.act = 'brake'; this.ctx.input.rest = true; } else this.ctx.emit('noroom'); } } } if (this.mix > 0 && !this.on) { this.mix = max(0, this.mix - dt / T); this.x = r.x; this.y = r.y; this.z = r.z; this.yaw = r.yaw; this.speed = 0; } return this.on; }
     if (this.act === 'cab' && this.seated) return true; this.at += dt; this.t += dt; const x = this.x, z = this.z; if (this.act === 'cab') this.led?.(dt); else if (this.act === 'off') this.stepOff(dt); else if (this.act === 'up') this.stepOn(); else if (this.act === 'to') this.reach(dt); else if (this.act === 'out') this.leaveHole(dt); else this.walk(dt, this.ctx.input.walk());
-    const far = hypot(this.x - x, this.z - z); if (this.body) this.speed = 0; else if (far < 1) this.stride(far, dt); if (!this.on || this.act === 'up') return true; r.x = this.x; r.y = this.y; r.z = this.z; r.yaw = this.yaw; r.speed = this.speed; r.cls = this.cls; r.deck = this.deck; r.grade = this.grade; r.pitch = r.lean = r.bounce = r.bump = 0; return true;
+    const far = hypot(this.x - x, this.z - z); if (this.body || this.dismounting) this.speed = 0; else if (far < 1) this.stride(far, dt); if (!this.on || this.act === 'up') return true; r.x = this.x; r.y = this.y; r.z = this.z; r.yaw = this.yaw; r.speed = this.speed; r.cls = this.cls; r.deck = this.deck; r.grade = this.grade; r.pitch = r.lean = r.bounce = r.bump = 0; return true;
   }
   private stepOff(dt: number) {
-    const S = this.scooter!, k = this.at / .45, W = this.ctx.world; this.mix = min(1, this.at / T); if (this.roll) { const d = this.roll * dt, x = S.x + sin(S.yaw) * d, z = S.z - cos(S.yaw) * d, w = .55 * sign(d), g = W.ground(x, z, S.y); if (W.collide(x + sin(S.yaw) * w, z - cos(S.yaw) * w, .2, S.y).hit || g.cls === WATER && !g.deck || abs(g.y - S.y) > .3) this.roll = 0; else { S.x = x; S.z = z; S.y = g.y; this.roll = sign(d) * max(0, abs(this.roll) - 7 * dt); } }
+    const S = this.scooter!, k = this.at / DISMOUNT, W = this.ctx.world; this.mix = min(1, this.at / T); if (this.roll) { const d = this.roll * dt, x = S.x + sin(S.yaw) * d, z = S.z - cos(S.yaw) * d, w = .55 * sign(d), g = W.ground(x, z, S.y); if (W.collide(x + sin(S.yaw) * w, z - cos(S.yaw) * w, .2, S.y).hit || g.cls === WATER && !g.deck || abs(g.y - S.y) > .3) this.roll = 0; else { S.x = x; S.z = z; S.y = g.y; this.roll = sign(d) * max(0, abs(this.roll) - 7 * dt); } }
     if (k < 1) { const q = smooth(k); this.x = this.a.x + (this.b.x - this.a.x) * q; this.z = this.a.z + (this.b.z - this.a.z) * q; const g = W.ground(this.x, this.z, this.y); this.gy = g.y; this.y += (g.y + .1 * sin(PI * q) - this.y) * min(1, dt * 20); this.cls = g.cls; this.deck = g.deck; this.ax = this.x; this.az = this.z; return; }
     if (this.mix >= 1) this.act = ''; this.walk(dt, this.ctx.input.walk());
   }
@@ -78,7 +87,7 @@ export class Foot {
   private set(g: Gait) { if (this.gait !== g) { this.gait = g; this.t = 0; } }
   /** Counts the steps. */
   private stride(far: number, dt: number) {
-    this.speed += (far / dt - this.speed) * min(1, dt * 18); if (this.up) return; this.odo += far; const was = this.phase, v = this.speed; if (v < .12) { this.phase = this.phase < .25 || this.phase > .75 ? 0 : .5; return; } this.phase = (was + far / (2 * pace(v))) % 1;
+    this.speed += (far / dt - this.speed) * min(1, dt * 18); if (this.up) return; this.odo += far; const was = this.phase, v = this.speed; if (v < .12) { this.phase = this.phase < .25 || this.phase > .75 ? 0 : .5; return; } this.phase = (was + far / stride(v, this.grade)) % 1;
     const left = was > this.phase, right = was < .5 && this.phase >= .5; if (left || right) { FALL.x = this.x; FALL.z = this.z; FALL.cls = this.cls; FALL.run = v > 2.6; FALL.left = left; this.ctx.emit('step', FALL); }
   }
   // ---- into a car and out of it (features/cab)
@@ -103,7 +112,11 @@ export class Foot {
   private walk(dt: number, w: { x: number; z: number; run: boolean; jump: boolean }) {
     const m = hypot(w.x, w.z), l = this.look.yaw, s = sin(l), c = -cos(l), k = m > .08 ? 1 / m : 0; this.asked += dt; if (w.jump && !this.held) this.asked = 0; this.held = w.jump;
     if (this.asked < .14 && !this.up && this.off < .08 && !(this.gait === 'land' && this.t < .09)) { this.up = true; this.vy = UP; this.asked = 9; this.off = 1; this.set('jump'); this.ctx.emit('jump'); }
-    this.steer(dt, (s * w.z - c * w.x) * k, (c * w.z + s * w.x) * k, k ? (w.run ? RUNS : WALKS) * min(1, m) : 0); if ((this.stuck > WEDGED || this.long > 5) && this.act === '') this.help();
+    const ux = (s * w.z - c * w.x) * k, uz = (c * w.z + s * w.x) * k;
+    // Shorten the first step across the body until the hips face the new direction.
+    const facing = ux * sin(this.yaw) - uz * cos(this.yaw);
+    const pace = w.run ? RUNS : this.up ? WALKS : WALKS * (.4 + .6 * smooth(facing / .9));
+    this.steer(dt, ux, uz, k ? pace * min(1, m) : 0); if ((this.stuck > WEDGED || this.long > 5) && this.act === '') this.help();
   }
   /** Goes that way (a unit vector) at that speed, as far as ground, slope and walls allow. */
   private steer(dt: number, ux: number, uz: number, v: number) {
@@ -144,7 +157,10 @@ export class Foot {
   /** The body turns towards where it goes; in the eyes view, standing, it follows the head. */
   private face(dt: number, tx: number, tz: number, v: number) {
     let to = this.yaw; if (v > .05) to = atan2(tx * .6 + this.vx * .4, -(tz * .6 + this.vz * .4)); else if (!this.third && this.act === '') { const d = wrap(this.look.yaw - this.yaw); if (abs(d) > .9 || abs(this.turn) > .3) to = this.look.yaw; } if (this.up) to = this.yaw + wrap(to - this.yaw) * .3;
-    const top = v > 2 ? 8 : 10, w = clamp(wrap(to - this.yaw) * 11, -top, top); this.turn += (w - this.turn) * min(1, dt * 20); this.yaw = wrap(this.yaw + this.turn * dt);
+    const delta = wrap(to - this.yaw), top = v > 2 ? 8 : 6.5, w = clamp(delta * 10, -top, top);
+    this.turn += (w - this.turn) * min(1, dt * 20);
+    if (dt > 0 && abs(this.turn * dt) > abs(delta)) this.turn = delta / dt;
+    this.yaw = wrap(this.yaw + this.turn * dt);
   }
   /** Why one cannot go to a spot although nothing stands there; leaves behind what the ground is like. */ private ny = 0; private nc = 0; private nd = false;
   private no(x: number, z: number): '' | 'water' | 'step' | 'cliff' | 'steep' {
