@@ -37,7 +37,9 @@ export class Fleet {
     });
     const quad = new THREE.BufferGeometry(); quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1]), 3)); quad.setIndex([0, 1, 2, 0, 2, 3]); this.blob = new Group(quad, under(), 0, 6, 256, 1); this.root.add(this.blob.mesh); this.root.name = 'cars'; ctx.scene.add(this.root); this.ready = true;
   }
-  begin(cam: THREE.PerspectiveCamera) {
+  private mirrors = false;
+  begin(cam: THREE.PerspectiveCamera, mirrors = false) {
+    this.mirrors = mirrors;
     this.eye.copy(cam.position); this.o.set(Math.round(cam.position.x / 128) * 128, 0, Math.round(cam.position.z / 128) * 128); cam.updateMatrixWorld(); M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); F.setFromProjectionMatrix(M, (cam as any).coordinateSystem, (cam as any).reversedDepth); this.scale = Math.min(1.6, Math.tan(.593) / Math.tan(cam.fov * Math.PI / 360)); this.count.all = this.count.near = 0;
     for (const b of this.bodies) { for (const s of b.sets) s.n = 0; b.pane.n = b.shade.n = 0; } this.blob.n = 0;
   }
@@ -46,7 +48,7 @@ export class Fleet {
   add(kind: number, x: number, y: number, z: number, d: ArrayLike<number>, q: number, look: number, steer = 0, spin = 0, lamps = 0, here = 1, sure = false, doors = 0) {
     const b = this.bodies[kind], K = KINDS[kind], dx = x - this.eye.x, dy = y - this.eye.y, dz = z - this.eye.z, r = Math.sqrt(dx * dx + dy * dy + dz * dz) / (this.scale * b.big), T = this.far; if (r > T[3] || here <= 0) return; lamps += Math.min(.99, Math.max(0, doors)); /* how far the doors are open rides behind the point */ x -= this.o.x; z -= this.o.z;
     if (r < this.shadows && here > .5) this.write(b.shade, x, y, z, 1, d, q, look, 0, 0, 0);
-    if (!sure && r < 200) { S.center.set(dx + this.eye.x, y + K.high * .5, dz + this.eye.z); S.radius = K.len * .56; if (!F.intersectsSphere(S)) return; }
+    if (!sure && r < 200 && !(this.mirrors && r < 100)) { S.center.set(dx + this.eye.x, y + K.high * .5, dz + this.eye.z); S.radius = K.len * .56; if (!F.intersectsSphere(S)) return; }
     this.count.all++; if (r < T[2] * 1.1) { const o = this.blob.next(), a = this.blob.data; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = here * Math.min(1, (T[2] * 1.1 - r) / 60); a[o + 4] = d[q]; a[o + 5] = d[q + 1]; a[o + 6] = d[q + 2]; a[o + 7] = d[q + 3]; a[o + 8] = K.wide / 2 + .22; a[o + 9] = K.len / 2 + .2; }
     let l = 0; while (l < 3 && r > T[l]) l++; const s = b.sets, edge = T[l], w = edge * this.band, k = Math.min(1, (edge - r) / w), out = Math.min(here, l === 3 ? Math.min(1, (edge - r) / 90) : 1);      // k < 1: the next model is coming in
     if (l < 3 && k < 1 && here >= 1) { this.write(s[l], x, y, z, k, d, q, look, steer, spin, lamps); if (!l) { this.count.near++; this.write(b.pane, x, y, z, k, d, q, look, steer, spin, lamps); } this.write(s[l + 1], x, y, z, k - 1 || -1e-3, d, q, look, steer, spin, lamps); }
@@ -59,7 +61,7 @@ export class Fleet {
     const R = this.far[3] * this.scale, e = this.eye; for (const lot of this.lots.values()) {
       const px = lot.x, pz = lot.z, p = lot.p!, dx = Math.max(px - e.x, 0, e.x - px - 256), dz = Math.max(pz - e.z, 0, e.z - pz - 256); if (dx * dx + dz * dz > R * R) continue;
       for (let c = 0; c < SIDE * SIDE; c++) {
-        const n = p.runs[c * 2 + 1]; if (!n) continue; const b = p.balls, x = px + b[c * 4], y = b[c * 4 + 1], z = pz + b[c * 4 + 2], r = b[c * 4 + 3], d = Math.hypot(x - e.x, y - e.y, z - e.z) - r; if (d > R) continue; S.center.set(x, y, z); S.radius = r; const seen = F.intersectsSphere(S); if (!seen && d > this.shadows * this.scale) continue;
+        const n = p.runs[c * 2 + 1]; if (!n) continue; const b = p.balls, x = px + b[c * 4], y = b[c * 4 + 1], z = pz + b[c * 4 + 2], r = b[c * 4 + 3], d = Math.hypot(x - e.x, y - e.y, z - e.z) - r; if (d > R) continue; S.center.set(x, y, z); S.radius = r; const seen = (this.mirrors && d < 100) || F.intersectsSphere(S); if (!seen && d > this.shadows * this.scale) continue;
         const a = p.cars; for (let i = p.runs[c * 2], q = i * STRIDE, end = i + n; i < end; i++, q += STRIDE) this.add(a[q + 9], px + a[q], a[q + 1], pz + a[q + 2], a, q + 3, a[q + 7], a[q + 8], a[q + 7] * 50, alone(a[q + 9]) ? a[q + 7] * 7.3 % 1 < .6 ? SLOW : STILL : 0, 1, false);
       }
     }

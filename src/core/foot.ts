@@ -34,7 +34,7 @@ export class Foot {
   // ---- off the scooter and onto one
   /** Step off; false where it is not possible (no room, already on foot). Too fast: brakes first, then steps off by itself. */
   leave(): boolean {
-    if (this.on || this.act || this.ctx.ride.locked) return false; if (abs(this.ctx.ride.speed) > SLOW) { this.act = 'brake'; this.at = 0; this.ctx.input.rest = true; return true; } return this.down();
+    if (this.ctx.ride.car || this.on || this.act || this.ctx.ride.locked) return false; if (abs(this.ctx.ride.speed) > SLOW) { this.act = 'brake'; this.at = 0; this.ctx.input.rest = true; return true; } return this.down();
   }
   /** The sideways transfer ends before the scooter finishes settling. */
   get dismounting() { return this.act === 'off' && this.at < DISMOUNT; }

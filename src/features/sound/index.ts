@@ -33,9 +33,21 @@ function touch() { if (!ac) { const C = window.AudioContext ?? (window as any).w
 const share = () => mix?.share(settings.city, settings.rider); let stop = 0, odd = false, owed = 0;      // the city is brought up to date every other frame: its dials glide for longer than that
  function hush(yes: boolean) { if (!ac || !mix || yes === silent) return; silent = yes; clearTimeout(stop); if (yes) { mix.volume(0); stop = window.setTimeout(() => { if (silent) rest(); }, 350); } else { wake(); mix.volume(volume, ac.currentTime, .25); } }
 /** Copies what the ear needs out of the game, making nothing. */
+// Give the player's engine and tyres the same sound as a passing hatchback.
+// Keep this list separate from the traffic simulation.
+const ownCar = { kind: 'hatch', id: -1, x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
+const audibleCars: any[] = [];
 function listen(n: Now, dt: number, t: number) {
   const r = ctx.ride, c = ctx.camera, m = c.matrixWorld.elements, e = n.ear, p = c.position, l = Math.sqrt(m[8] * m[8] + m[10] * m[10]) || 1, any = ctx as any; n.t = t; n.dt = dt; const f = ctx.foot, walks = !!f?.on; n.on = !ctx.cameraman && (!r.locked || walks); n.afoot = f ? f.mix : 0; n.near = f?.near ? f.near.lying ? 2 : 1 : 0; if (l > .05) { e.fx = -m[8] / l; e.fz = -m[10] / l; } const k = Math.min(1, dt * 6), i = 1 / Math.max(dt, .004); let vx = (p.x - e.x) * i, vz = (p.z - e.z) * i; if (vx * vx + vz * vz > 3600) vx = vz = 0; e.vx += (vx - e.vx) * k; e.vz += (vz - e.vz) * k; e.x = p.x; e.y = p.y; e.z = p.z;
-  n.x = r.x; n.y = r.y; n.z = r.z; n.yaw = r.yaw; n.speed = r.speed; if (n.on) { n.vx = Math.sin(r.yaw) * r.speed; n.vz = -Math.cos(r.yaw) * r.speed; } else { n.vx = e.vx * .4; n.vz = e.vz * .4; } n.gas = r.gas; n.brake = r.brake; n.grade = r.grade; n.cls = r.cls; n.bump = r.bump; n.kicking = r.kicking; n.deck = r.deck; if (walks) { n.gas = n.brake = n.bump = n.kicking = 0; n.cls = f!.cls; n.deck = f!.deck; n.grade = f!.grade; } n.high = Math.max(.5, n.on ? 1.7 : p.y - Math.max(.6, ctx.world.height(p.x, p.z))); n.hour = any.hour ?? 16.5; n.night = any.night ?? 0; (n as any).fog = any.fog ?? 0; n.cars = any.traffic?.cars ?? null; n.trams = any.traffic?.trams ?? null; n.people = any.crowd?.people ?? null; n.guests = any.guests?.list ?? null; n.zoo = any.crowd?.zoo ?? null;
+  n.x = r.x; n.y = r.y; n.z = r.z; n.yaw = r.yaw; n.speed = r.speed; if (n.on) { n.vx = Math.sin(r.yaw) * r.speed; n.vz = -Math.cos(r.yaw) * r.speed; } else { n.vx = e.vx * .4; n.vz = e.vz * .4; } n.gas = r.gas; n.brake = r.brake; n.grade = r.grade; n.cls = r.cls; n.bump = r.bump; n.kicking = r.kicking; n.deck = r.deck; if (walks) { n.gas = n.brake = n.bump = n.kicking = 0; n.cls = f!.cls; n.deck = f!.deck; n.grade = f!.grade; } n.high = Math.max(.5, n.on ? 1.7 : p.y - Math.max(.6, ctx.world.height(p.x, p.z))); n.hour = any.hour ?? 16.5; n.night = any.night ?? 0; (n as any).fog = any.fog ?? 0; n.cars = any.traffic?.cars ?? null;
+  if (r.car) {
+    ownCar.x = r.x; ownCar.y = r.y; ownCar.z = r.z; ownCar.yaw = Math.PI - r.yaw; ownCar.speed = r.speed;
+    audibleCars.length = 0;
+    if (n.cars) audibleCars.push(...n.cars);
+    audibleCars.push(ownCar);
+    n.cars = audibleCars;
+  }
+  n.trams = any.traffic?.trams ?? null; n.people = any.crowd?.people ?? null; n.guests = any.guests?.list ?? null; n.zoo = any.crowd?.zoo ?? null;
 }
 const at = () => ac!.currentTime, live = () => !!(city && ac && !silent);
 export const feature: Feature & Record<string, any> = {
@@ -43,7 +55,11 @@ export const feature: Feature & Record<string, any> = {
   init(c) {
     ctx = c; for (const e of ['keydown', 'pointerdown', 'pointerup', 'touchend']) addEventListener(e, touch, { passive: true }); if ((navigator as any).userActivation?.hasBeenActive) touch(); /* somebody clicked before this was here */ document.addEventListener('visibilitychange', () => { if (hidden()) { hush(true); if (ac?.state === 'running' && !mix) rest(); } });
     c.on('volume', (v: number) => { volume = Math.min(1, Math.max(0, Number(v) || 0)); if (mix && !silent) mix.volume(volume); }); c.on('set', (n: string) => { if (n === 'city' || n === 'rider') share(); }); c.on('aloud', (v: boolean) => { aloud = v; }); c.on('ready', () => { ready = true; setTimeout(() => { void load(); if (ac) void start(); }, 300); });
-    c.input.press('KeyB', () => { if (ctx.paused || ctx.cameraman || ctx.ride.locked || ctx.foot?.on) return; c.emit('bell', { x: ctx.ride.x, z: ctx.ride.z, yaw: ctx.ride.yaw }); }); c.on('bell', () => { if (live()) mix!.once('bell', mix!.own, .5, .985 + Math.random() * .03); });
+    c.input.press('KeyB', () => { if (ctx.paused || ctx.cameraman || ctx.ride.locked || ctx.foot?.on) return; if (ctx.ride.car) {
+      const { x, y, z, speed, yaw } = ctx.ride;
+      c.emit('honk', { kind: 'hatch', x, y, z, speed, yaw: Math.PI - yaw }); return;
+    }
+    c.emit('bell', { x: ctx.ride.x, z: ctx.ride.z, yaw: ctx.ride.yaw }); }); c.on('bell', () => { if (live()) mix!.once('bell', mix!.own, .5, .985 + Math.random() * .03); });
     c.on('hit', h => { if (live()) city!.hit(h, at(), now); }); c.on('honk', h => { if (live()) city!.honk(h, at(), now); }); c.on('shout', h => { if (live()) city!.shout(h, at(), now); }); c.on('cablecar-bell', h => { if (live()) city!.gong(h, at(), now); });
     c.on('streetcar-bell', h => { if (live()) city!.streetcar(h, at(), now); }); c.on('doors', h => { if (live()) city!.doors(h, at(), now); }); c.on('ring', h => { if (live()) city!.ring(h, at(), now); }); c.on('crunch', h => { if (live()) city!.crunch(h, at(), now); }); c.on('flutter', h => { if (live()) city!.flutter(h, at(), now); });
     c.on('step', s => { if (live()) feet!.step(s, now, at()); }); c.on('jump', () => { if (live()) feet!.jump(now, at()); }); c.on('landed', h => { if (live()) feet!.landed(h, now, at()); }); c.on('stand', s => { if (live()) feet!.stand(s, at()); }); c.on('foot', f => { if (live()) feet!.foot(f, now, at()); });
@@ -53,7 +69,7 @@ export const feature: Feature & Record<string, any> = {
     const hook = () => { const s = (window as any).scoot; if (s) s.sound = api; else setTimeout(hook, 50); }; hook();
   },
   frame(dt) {
-    if (!mix || !ac) return; if (hidden() || ctx.paused && !aloud) { hush(true); return; } hush(false); if (ctx.paused) return; if (ac.state !== 'running') return; const a = performance.now(), t = ac.currentTime; listen(now, dt, t); scooter!.frame(now, t); feet!.frame(now, t); const S = (ctx as any).eyes?.seat; mix.cabin(S && !S.out ? 1 - Math.min(1, S.car?.car?.doors ?? 0) : 0, t); owed += dt; if (odd = !odd) { now.dt = Math.min(.1, owed); owed = 0; city!.frame(now, t); } const b = performance.now() - a; spent += b; frames++; if (b > worst) worst = b;
+    if (!mix || !ac) return; if (hidden() || ctx.paused && !aloud) { hush(true); return; } hush(false); if (ctx.paused) return; if (ac.state !== 'running') return; const a = performance.now(), t = ac.currentTime; listen(now, dt, t); scooter!.frame(now, t, ctx.ride.car); feet!.frame(now, t); const S = (ctx as any).eyes?.seat; mix.cabin(ctx.ride.car && ctx.ride.cockpit && !ctx.cameraman ? 1 : S && !S.out ? 1 - Math.min(1, S.car?.car?.doors ?? 0) : 0, t); owed += dt; if (odd = !odd) { now.dt = Math.min(.1, owed); owed = 0; city!.frame(now, t); } const b = performance.now() - a; spent += b; frames++; if (b > worst) worst = b;
     if (frames % 1800 === 0) for (const [n, u] of used) if (performance.now() - u > 240e3 && (city!.beds[n] || n === 'lines' || n === 'sealions' || n === 'masts') && lib[n]) { lib[n] = undefined; asked.delete(n); used.delete(n); }      // beds of places long left behind go back to being files
   }
 };

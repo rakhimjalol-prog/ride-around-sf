@@ -14,10 +14,14 @@ export class Eyes {
   /** The view of this moment and the one it comes from. */ private p = new Vector3(); private o = new Quaternion(); private p0 = new Vector3(); private o0 = new Quaternion(); private k = 1; private span = .7; private view = ''; /** Turning straight ahead while stepping on, 0 .. 1, and from where. */ private turn = 1; private yaw0 = 0; private tilt0 = 0;
   private d = 3; private s = 0; private fy = 0; private fl = 0; private fx = 1e9; private fz = 0; private over = 0; private next = 0; private lastx = 0; private lastz = 0; private dip = 0; private bob = 0; private drift = 0;
   frame(dt: number, ctx: Ctx) {
-    const F = ctx.foot!, l = ctx.input.look, r = ctx.ride, c = ctx.camera, S = ctx.cameraman ? null : this.seat, walks = F.on && F.act !== 'up', view = S ? S.out ? S.moves ? 'door' : 'tail' : 'seat' : walks ? F.third ? 'behind' : 'eyes' : this.third ? 'chase' : 'ride';
+    const F = ctx.foot!, l = ctx.input.look, r = ctx.ride, c = ctx.camera, S = ctx.cameraman ? null : this.seat, walks = F.on && F.act !== 'up', view = S ? S.out ? S.moves ? 'door' : 'tail' : 'seat' : walks ? F.third ? 'behind' : 'eyes' : r.car ? r.cockpit ? 'driver' : 'drive' : this.third ? 'chase' : 'ride';
     if (S) { this.car(dt, ctx, S, view, l); return; } if (this.view === 'seat' || this.view === 'tail' || this.view === 'door') this.view = walks ? 'left' : '';
     if (view !== this.view) {
       const was = this.view, foot = was === 'behind' || was === 'eyes' || was === 'left'; this.view = view; this.turn = 1; if (was) { this.p0.copy(c.position); this.o0.copy(c.quaternion); this.k = 0; this.span = this.out ? F.third ? .9 : .5 : walks === foot ? .3 : .75; this.out = false; }
+      // Cut between the two car views so the camera never passes through the roof.
+      if (view === 'driver' || was === 'driver') {
+        this.k = 1; this.yaw = this.lx = 0; this.tilt = REST;
+      }
       if (walks && !foot) { F.look.yaw = wrap(r.yaw + this.yaw + this.lx); F.look.pitch = clamp(this.tilt + r.pitch * .72, -HIGH, HIGH); this.yaw = this.lx = 0; this.tilt = REST; }
       // onto the scooter: from where he looked straight ahead, the short way round. Put down by somebody else (a trip by map): that one says where to look, and there is nothing to blend with
       else if (!walks && foot) { if (F.act === 'up') { this.yaw0 = wrap(F.look.yaw - r.yaw); this.tilt0 = F.look.pitch - r.pitch * .72; this.turn = 0; this.lx = 0; } else this.k = 1; }
@@ -52,6 +56,18 @@ export class Eyes {
   private rider(dt: number, ctx: Ctx) {
     const r = ctx.ride; if (this.turn >= 1) this.yaw = clamp(this.yaw, -2.7, 2.7); if (this.idle > 1.6 && abs(r.speed) > 1) { const k = min(1, dt * 1.8); this.yaw *= 1 - k; this.tilt += (REST - this.tilt) * k; }
     const f = r.forward, into = r.steer * .55 * min(1, abs(r.speed) / 3); this.lx += (into - this.lx) * min(1, dt * 3); const y = r.yaw + this.yaw + this.lx, t = clamp(this.tilt + r.pitch * .72, -1.5, 1.5);
+    if (r.car && r.cockpit) {
+      // Driver's eyes in the same pitched frame as the dashboard.
+      this.yaw = clamp(this.yaw, -1.48, 1.48);
+      this.tilt = clamp(this.tilt, -.86, .35);
+      this.o.setFromAxisAngle(this.up, -r.yaw).multiply(this.q.setFromAxisAngle(X, r.pitch));
+      this.p.set(-.37, 1.18, .157).applyQuaternion(this.o);
+      this.p.x += r.x; this.p.y += r.y + r.bounce * .35; this.p.z += r.z;
+      this.o.multiply(this.q.setFromAxisAngle(this.up, -this.yaw))
+        .multiply(this.q.setFromAxisAngle(X, this.tilt + .055 - max(0, 66 - ctx.camera.fov) * .006));
+      return;
+    }
+    if (r.car) { this.behind(dt, ctx, r.x, r.y, r.z, y, clamp(this.tilt - .08 + r.pitch * .7, -HIGH, HIGH), TAIL); return; }
     if (this.third) { this.behind(dt, ctx, r.x, r.y, r.z, y, clamp(this.tilt - .05, -HIGH, HIGH), RIDE); return; }
     const sway = settings.sway ? 1 : 0, lean = sin(r.lean) * this.height * .8; this.p.set(r.x + f.x * this.back - f.z * lean, r.y + r.bounce * sway + this.height * cos(r.lean) - (r.kicking * .06 + r.bump * .07) * sway, r.z + f.z * this.back + f.x * lean);
     this.aim(y, t); this.q.setFromAxisAngle(this.e, r.lean * .45 * sway); this.o.premultiply(this.q);
@@ -81,7 +97,7 @@ export class Eyes {
     this.over += (roof(px, py, pz) - this.over) * (fresh ? 1 : 1 - exp(-dt * 9)); this.p.set(px, py + this.over, pz); this.aim(yaw, pitch);
   }
 }
-const M = new Matrix4(), O = new Vector3();
+const M = new Matrix4(), O = new Vector3(), X = new Vector3(1, 0, 0);
 /** A car stops the camera up to here; over its roof the camera is lifted to OVER (the tallest at the kerb are 1.94 m). */ const ROOF = 1.33, OVER = 2.15;
 /** What stands around the walker, looked up once a picture: lines with a thickness and round things. ax az bx bz thickness top; x z radius top. */
 const L = new Float64Array(6 * 512), C = new Float64Array(4 * 256), P = new Float64Array(4 * 64); let nl = 0, nc = 0, np = 0;

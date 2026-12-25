@@ -65,6 +65,7 @@ async function boot() {
     if (!landed && ctx.world.settled(ctx.ride.x, ctx.ride.z, 120)) { landed = true; ctx.ride.put(ctx.ride.x, ctx.ride.z, ctx.ride.yaw); }
     for (const f of live) try { f.frame?.(dt, ctx); } catch (e) { if (api.error++ < 20) console.error(`feature ${f.name}: frame`, e); }
     scene.updateMatrixWorld(); // here, once: three would do it again for every layer of shadow
+    if (ctx.ride.car && ctx.ride.cockpit && !ctx.cameraman) ctx.emit('beforeRender');
     governor.frame(now, api.ready && go); if (state.curtain) warm.begin(12, 4e7); else warm.begin(1, state.titled && !lean.on ? 2e7 : state.hurry || state.titled ? 8e6 : 1.5e6, performance.now() - now); ctx.render(); warm.end(); takes += (performance.now() - now - takes) * .2;
     if (!api.ready && landed && all && ctx.world.settled(look.x, look.z, 300) && !ctx.world.busy && warm.idle && !warm.left) { api.ready = warm.settled = true; if (!fly) state.curtain = false; console.log(`ready after ${((performance.now() - t0) / 1000).toFixed(1)} s`); ctx.emit('ready'); }
   };

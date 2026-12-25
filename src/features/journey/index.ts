@@ -87,7 +87,14 @@ const circle = () => { const b = hud.dial.getBoundingClientRect(); return { x: b
 function showMap(taxi = '', types = false) { if (state !== 'ride') return; app = taxi; hud.used('map'); hud.hush(); map.show(afoot(ctx), circle(), hud.zoom, !!taxi || !!ctx.cab?.inside, types); go('map'); setTimeout(() => { if (state === 'map' && !draw) { draw = ctx.render; ctx.render = () => {}; } }, 1100); }
 function hideMap() { if (state !== 'map') return; app = ''; if (draw) { ctx.render = draw; draw = null; } map.hide(circle()); go('ride'); }
 /** E: off the scooter, or onto the one beside you. */
+function vehicle() {
+  if (state !== 'ride' || ctx.cab?.inside) return;
+  if (!ctx.ride.switchVehicle()) { hud.say('Stop on a clear street while riding to switch vehicles', 3); return; }
+  hud.used(ctx.ride.car ? 'vehicle' : 'scooter');
+  hud.say(ctx.ride.car ? 'Hatchback · V to switch back when stopped' : 'Scooter · E to walk', 3);
+}
 function scooter() {
+  if (ctx.ride.car) { hud.say('Stop and press V to switch to the scooter first', 3); return; }
   const f = ctx.foot; if (state !== 'ride' || !f || ctx.cab?.use()) return; if (f.on) { if (!f.mount() && f.mix > .9 && !f.near) hud.say('No scooter in reach. The green dots on the map are scooters', 5, 'reach'); return; } if (!f.act && !f.leave()) hud.say('No room to get off here', 3);
 }
 /** R: back to where one can stand or ride. */
@@ -104,9 +111,14 @@ let walks = false; function change(on: boolean) {
 let from: State = 'ride'; function stop() { if (state !== 'ride' && state !== 'fly') return; from = state; hud.hush(); go('pause'); pause.show(); } function resume() { if (state !== 'pause') return; pause.hide(); go(from); }
 function snap() { if (state === 'pause') { pause.hide(); state = 'ride'; } if (state !== 'ride') return; hud.used('photo'); go('photo'); photo.start(); ctx.cameraman = dt => photo.frame(dt); for (const e of Array.from(ctx.ui.children)) if (e !== root) (e as HTMLElement).style.visibility = 'hidden'; }
 function unsnap() { if (state !== 'photo') return; photo.stop(); for (const e of Array.from(ctx.ui.children)) if (e !== root) (e as HTMLElement).style.visibility = ''; ctx.cameraman = null; go('ride'); }
-const step = () => { if (state !== 'ride' && state !== 'pause') return; if (ctx.cab?.inside) { ctx.cab.view(); hud.used('seat'); return; } const f = ctx.foot; if (f?.on) { f.third = !f.third; hud.used('own'); } else { eye().third = !eye().third; keepSet('behind', eye().third); hud.used('camera'); } };
+const step = () => { if (state !== 'ride' && state !== 'pause') return; if (ctx.cab?.inside) { ctx.cab.view(); hud.used('seat'); return; } if (ctx.ride.car) {
+    ctx.ride.cockpit = !ctx.ride.cockpit;
+    hud.used('driver');
+    return;
+  }
+  const f = ctx.foot; if (f?.on) { f.third = !f.third; hud.used('own'); } else { eye().third = !eye().third; keepSet('behind', eye().third); hud.used('camera'); } };
 /** Keys that nobody else has taken. */
-function bind() { bound = true; const I = ctx.input as any, free = (c: string) => !I.down.get(c)?.length, on = (c: string, f: () => void) => I.press(c, f); on('KeyM', () => answered(() => showMap())); on('KeyE', scooter); on('KeyF', snap); on('Escape', () => { if (!caught && performance.now() - freed > 300) stop(); }); on('KeyP', stop); if (free('KeyC')) on('KeyC', step); else on('KeyC', () => hud.used('camera')); if (free('KeyR')) on('KeyR', road); else on('KeyR', () => hud.used('road')); }
+function bind() { bound = true; const I = ctx.input as any, free = (c: string) => !I.down.get(c)?.length, on = (c: string, f: () => void) => I.press(c, f); on('KeyM', () => answered(() => showMap())); on('KeyE', scooter); on('KeyV', vehicle); on('KeyF', snap); on('Escape', () => { if (!caught && performance.now() - freed > 300) stop(); }); on('KeyP', stop); if (free('KeyC')) on('KeyC', step); else on('KeyC', () => hud.used('camera')); if (free('KeyR')) on('KeyR', road); else on('KeyR', () => hud.used('road')); }
 function keys() {
   /** In the photo mode Q and E are up and down, whatever they do outside, unless they steer. */ const lens = (e: KeyboardEvent, c: string) => /^Key[QE]$/.test(e.code) && !/^Key[WASD]$/.test(c) ? e.code : c;
   addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const c = ctx.input.code(e), stopIt = () => { e.stopImmediatePropagation(); e.preventDefault(); };

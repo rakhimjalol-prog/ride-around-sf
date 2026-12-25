@@ -23,7 +23,7 @@ export const NOBODY = 0, CAR = 1, RIDER = 2, THING = 3, LINE = 4, WHEEL = 5;
 /** What the cars need to know about the world. */
 export interface Around {
   /** Height of the road; false where the land is not loaded. */ height(x: number, z: number): number; has(x: number, z: number): boolean; /** 0 red, 1 yellow, 2 green. */ light(node: number, edge: number, time: number): number;
-  rider: { x: number; z: number; yaw: number; speed: number; on: boolean }; /** Where the traffic is wanted, and whether somebody would see a car appear there. */ at: { x: number; z: number }; seen(x: number, z: number): boolean; /** Is there a house between? */ hides?(x: number, z: number): boolean;
+  rider: { car?: boolean; x: number; z: number; yaw: number; speed: number; on: boolean }; /** Where the traffic is wanted, and whether somebody would see a car appear there. */ at: { x: number; z: number }; seen(x: number, z: number): boolean; /** Is there a house between? */ hides?(x: number, z: number): boolean;
   /** Parked cars, by tile. */ lots: () => Iterable<{ x: number; z: number; p: Parked | null }>; solids: Iterable<{ x: number; z: number; r: number; kind: string; ref?: any }>; honk(c: Car): void; join(c: Car): void; leave(c: Car): void;
   /** Is this road, and not pavement? */ road?(x: number, z: number): boolean; /** Hour of the day. */ hour?: number; /** A bus or coach: 1 comes to its stop, 2 opens the doors, 3 closes them, 0 is gone. c.stop is the stop. */ serve?(c: Car, what: 0 | 1 | 2 | 3): void;
 }
@@ -206,7 +206,7 @@ export class Traffic {
         if (q > v * v / 9 && q < c.gap) { c.gap = q; c.who = WHEEL; c.other = null; slow = null; lead = 0; } break;
       }
     }
-    const r = this.w.rider; if (r.on) { const dx = r.x - c.x, dz = r.z - c.z, sy = sin(r.yaw), cy = -cos(r.yaw); if (dx * dx + dz * dz < (look - c.s + 6) ** 2) for (let k = 0; k < 2; k++) { const t = k * .7 * r.speed, i = this.meets(c, nose, look, r.x + sy * t, r.z + cy * t, sy, cy, 1.05, c.wide / 2 + (c.fare && c.duty ? .2 : robo ? .75 : .55)); if (i >= 0 && i - nose < c.gap) { const q = i & M, p = i - 1 & M; c.gap = max(0, i - nose); c.who = RIDER; c.other = null; lead = max(0, r.speed * (sy * (c.px[q] - c.px[p]) + cy * (c.pz[q] - c.pz[p]))); } else if (robo && k === 0 && !c.duty) this.shy(c, r.x, r.z, .4, v); } }
+    const r = this.w.rider; if (r.on) { const dx = r.x - c.x, dz = r.z - c.z, sy = sin(r.yaw), cy = -cos(r.yaw); if (dx * dx + dz * dz < (look - c.s + 6) ** 2) for (let k = 0; k < 2; k++) { const t = k * .7 * r.speed, i = this.meets(c, nose, look, r.x + sy * t, r.z + cy * t, sy, cy, r.car ? 2.1 : 1.05, c.wide / 2 + (r.car ? 1.1 : c.fare && c.duty ? .2 : robo ? .75 : .55)); if (i >= 0 && i - nose < c.gap) { const q = i & M, p = i - 1 & M; c.gap = max(0, i - nose); c.who = RIDER; c.other = null; lead = max(0, r.speed * (sy * (c.px[q] - c.px[p]) + cy * (c.pz[q] - c.pz[p]))); } else if (robo && k === 0 && !c.duty) this.shy(c, r.x, r.z, .4, v); } }
     for (const o of this.trams) { const dx = o.x - c.x, dz = o.z - c.z; if (dx * dx + dz * dz > (look - c.s + o.len) ** 2) continue; const i = this.meets(c, nose, look, o.x, o.z, o.sy, o.cy, o.len / 2 + .8, (o.wide + c.wide) / 2 + (o.sy * c.sy + o.cy * c.cy < -.7 ? .06 : .2)); if (i >= 0 && i - nose < c.gap) { c.gap = max(0, i - nose); c.who = THING; c.other = null; const q = i & M, p = i - 1 & M; lead = max(0, o.speed * (o.sy * (c.px[q] - c.px[p]) + o.cy * (c.pz[q] - c.pz[p]))); }
       // people get on and off on its right: nobody drives past there
       if (o.doors && !o.island && dx * dx + dz * dz < 3600 && o.sy * c.sy + o.cy * c.cy > .7 && c.len / 2 - dx * o.sy - dz * o.cy < 2 - o.len / 2) { const a = o.wide / 2 + 1.9, j = this.meets(c, nose, look, o.x - o.cy * a, o.z + o.sy * a, o.sy, o.cy, o.len / 2 + 1.5, 1.7 + c.wide / 2); if (j >= 0 && j - nose < c.gap) { c.gap = max(0, j - nose); c.who = THING; c.other = null; lead = 0; } } }
@@ -327,7 +327,7 @@ export class Traffic {
     // two side by side, closer than one would like: the one in front goes on
     for (const o of this.cars) { if (o === c || o === c.let && this.clock < c.slip) continue; const dx = o.x - c.x, dz = o.z - c.z, R = (c.len + o.len) / 2 + 1; if (dx * dx + dz * dz < R * R && this.touch(c, o, o.sy * c.sy + o.cy * c.cy < -.8 ? .025 : .06) && !((dx * c.sy + dz * c.cy < -.2 || c.idle > 5 && o.idle > 5 && c.id < o.id) && !this.touch(c, o, .004))) { if (c.idle > 40 && c.speed < 1) { c.let = o; c.slip = this.clock + 9; continue; } c.hit = o; return true; } }
     for (const o of this.trams) { const dx = o.x - c.x, dz = o.z - c.z; if (abs(dx) < 14 && abs(dz) < 14 && dx * c.sy + dz * c.cy > -c.len * .3 && this.touch(c, o, .06)) { c.who = THING; return true; } }
-    const r = this.w.rider; if (r.on && c.speed < 1 && c.idle < 6) { const dx = r.x - c.x, dz = r.z - c.z; if (abs(dx * c.sy + dz * c.cy) < c.len / 2 + .4 && abs(dx * c.cy - dz * c.sy) < c.wide / 2 + .3) { c.who = RIDER; return true; } } return false;
+    const r = this.w.rider; if (r.on && c.speed < 1 && c.idle < 6) { const dx = r.x - c.x, dz = r.z - c.z; if (abs(dx * c.sy + dz * c.cy) < c.len / 2 + (r.car ? 2.1 : .4) && abs(dx * c.cy - dz * c.sy) < c.wide / 2 + (r.car ? .95 : .3)) { c.who = RIDER; return true; } } return false;
   }
   /** Takes away who is far off, brings in new ones where nobody looks. */
   manage() {

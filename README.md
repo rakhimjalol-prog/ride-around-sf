@@ -8,6 +8,16 @@ This version covers northern San Francisco, including the Golden Gate Bridge, th
 
 Inspired by [bikearoundnyc.com](https://bikearoundnyc.com) by [@anmoltukrel](https://x.com/anmoltukrel); no code or models were taken from it. Made in 23.7 hours with Claude Opus 5.6 and 69 agents, most of which had one small job.
 
+## Drive a car
+
+Press **V** while stopped on the scooter to switch to a hatchback. If there is too little room, the game looks for a nearby lane. You can also start in the car by adding `?vehicle=car` to the game URL.
+
+Press **C** to switch between the driver's seat and the chase camera. Look around with the mouse. To start inside the car, use `?vehicle=car&view=driver`.
+
+In the driver's seat, use the rearview mirror above the windshield and look to either side for the door mirrors. Reversing turns on the backup camera. Its colored lines estimate the rear corners’ path on level ground as you steer.
+
+Use **W** to accelerate, **A/D** to steer, and **S** to brake. Keep holding **S** to reverse. **B** sounds the horn and **R** returns you to the road. To walk, stop, press **V** to switch back to the scooter, then **E** to get off.
+
 ## Run it
 
     npm install

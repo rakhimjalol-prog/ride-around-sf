@@ -7,7 +7,7 @@ export class Tow {
   constructor(private ctx: Ctx, private sim: Sim) {
     const b = this.label = document.createElement('button'); b.style.cssText = CSS; b.type = 'button'; b.onclick = () => { this.toggle(); b.blur(); }; ctx.ui.append(b); ctx.input.press('KeyG', () => this.toggle());
   }
-  toggle() { if (this.car) this.drop(); else if (this.near && !this.ctx.cameraman && !this.ctx.ride.locked) { const c = this.car = this.near, r = this.ctx.ride, dx = r.x - c.x, dz = r.z - c.z; this.along = clamp(dx * c.sy + dz * c.cy, -c.half + .5, c.half - .9); this.side = dx * c.cy - dz * c.sy > 0 ? 1 : -1; this.turned = 0; this.times++; this.ctx.emit('hold', c); } }
+  toggle() { if (this.ctx.ride.car) return; if (this.car) this.drop(); else if (this.near && !this.ctx.cameraman && !this.ctx.ride.locked) { const c = this.car = this.near, r = this.ctx.ride, dx = r.x - c.x, dz = r.z - c.z; this.along = clamp(dx * c.sy + dz * c.cy, -c.half + .5, c.half - .9); this.side = dx * c.cy - dz * c.sy > 0 ? 1 : -1; this.turned = 0; this.times++; this.ctx.emit('hold', c); } }
   drop() { this.car = null; this.ctx.emit('hold', null); }
   /** After each step of the ride. */
   step(dt: number) {
@@ -17,7 +17,7 @@ export class Tow {
     r.speed += clamp((c.speed + (this.along - a) * 1.4 - r.speed) * 8, -6, 6) * dt; if (c.speed < .05 && abs(r.speed) < .25) r.speed = 0; const pace = min(1, max(c.speed, abs(r.speed)) / 1.5); r.yaw += clamp(wrap(base - clamp((lie - l) * .55, -.3, .3) - r.yaw) * 4, -1.4, 1.4) * dt * pace;
   }
   frame() {
-    const ctx = this.ctx, r = ctx.ride; this.near = null; if (!this.car && !ctx.cameraman && !r.locked) for (const c of this.sim.cars) { if (!c.live || c.state === SPIN) continue; const dx = r.x - c.x, dz = r.z - c.z; if (abs(dx) > 7 || abs(dz) > 7) continue; const a = dx * c.sy + dz * c.cy, l = abs(dx * c.cy - dz * c.sy); if (abs(a) < c.half && l < c.wide / 2 + 1.35 && cos(r.yaw - atan2(c.sy, -c.cy)) > .8 && abs(r.speed - c.speed) < 4.6) { this.near = c; break; } }
+    const ctx = this.ctx, r = ctx.ride; this.near = null; if (!r.car && !this.car && !ctx.cameraman && !r.locked) for (const c of this.sim.cars) { if (!c.live || c.state === SPIN) continue; const dx = r.x - c.x, dz = r.z - c.z; if (abs(dx) > 7 || abs(dz) > 7) continue; const a = dx * c.sy + dz * c.cy, l = abs(dx * c.cy - dz * c.sy); if (abs(a) < c.half && l < c.wide / 2 + 1.35 && cos(r.yaw - atan2(c.sy, -c.cy)) > .8 && abs(r.speed - c.speed) < 4.6) { this.near = c; break; } }
     const t = this.car ? this.times < 3 ? 'let go' : '' : this.near && this.times < 6 ? 'hang on to the cable car' : ''; if (t === this.text) return; this.text = t; this.label.style.opacity = t ? '1' : '0'; this.label.style.pointerEvents = t ? 'auto' : 'none'; if (t) this.label.innerHTML = `<kbd style="${KBD}">${cap('G')}</kbd>${t}`;
   }
 }
