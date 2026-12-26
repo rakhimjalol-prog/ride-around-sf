@@ -2,14 +2,24 @@ import { inArea } from '../../core/area';
 /** The journey: title, the flight in, what lies over the ride, the map, stepping off and on, the stories, pause, photographs. See docs/journey.md. */
 import { bytes, json } from '../../core/net'; import type { Ctx, Feature } from '../../core/types'; import './style.css'; import { Air } from './air'; import { Carto } from './carto'; import { Finds, keep, save } from './finds'; import { Flight, Roofs, eyes, poseOf, setPose, near, type Key } from './flight'; import { Hud, afoot, el, facing } from './hud'; import { BigMap, type Pick, type Place } from './map'; import { Pause } from './panels'; import { Photo } from './photo'; import { Search } from './search'; import { Board } from './settings'; import { put as keepSet, settings } from '../../core/settings'; import { behind, settle, stand, type Stand } from './spots'; import { Touch } from './touch';
 import { begin, carry, given } from '../guide/given';
-type State = 'title' | 'fly' | 'ride' | 'map' | 'pause' | 'photo' | 'turn'; interface Title { progress(p: number): void; leave(quick?: boolean): void; hush?: (() => void) | null; none?: boolean; pressed: number; ac: AudioContext | null; up: boolean; turned: ((up: boolean) => void) | null }
+import { MPH } from '../../core/ride';
+import { Driving } from './driving';
+import { showTicket } from './ticket';
+import { Emergency } from './emergency';
+import { SchoolBus } from './school-bus';
+import { busModel } from './bus-model';
+import { driverPanel } from './driver-panel';
+let controls: ReturnType<typeof driverPanel>;
+const driving = new Driving();
+let sign: HTMLElement;
+type State = 'ticket' | 'title' | 'fly' | 'ride' | 'map' | 'pause' | 'photo' | 'turn'; interface Title { progress(p: number): void; leave(quick?: boolean): void; hush?: (() => void) | null; none?: boolean; pressed: number; ac: AudioContext | null; up: boolean; turned: ((up: boolean) => void) | null }
 const W = window as any, asked = new URLSearchParams(location.search), plain = asked.has('shot') || asked.has('at') || asked.has('ll'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // as early as this file can: the title, unless index.html has put it there already
 if (!W.journeyTitle && !plain) { const s = document.createElement('script'); s.src = new URL('journey/early.js', document.baseURI).href; document.head.append(s); } const title = () => W.journeyTitle as Title | undefined;
 if (![...document.fonts].some(f => /Commissioner/.test(f.family))) { const f = new FontFace('Commissioner', `url(${new URL('journey/commissioner.woff2', document.baseURI).href})`, { weight: '300 800' }); document.fonts.add(f); f.load().catch(e => console.error('journey: no typeface', e)); }
 /** Where the first ride starts: California Street below Powell, looking down to the bay, with the bridge at the end of the street. Here the morning sun falls between the houses on to the road; sixty metres further up it is in the shade until noon. */
 const START = { x: 2590, z: -2461.9, look: 81 * Math.PI / 180 }, /** Seconds of the whole flight in from the ocean, through the Golden Gate. */ LENGTH = 15.5,
-  /** What everybody gets: the fog opens high over Nob Hill, and down it goes. Seconds; how long the title's dive into the fog takes at least (ms, early.js). */ DROP = 4.5, DIVE = 850,
+  /** What everybody gets: the fog opens high over Nob Hill, and down it goes. Seconds; how long the title's dive into the fog takes at least (ms, early.js). */ DROP = 4.5, DIVE = 3850,
   /** "Fly in again" asks for the whole flight. On a line so slow that the first look at the city took longer than this (ms), everybody gets it, rather than standing in the air. */ TOUR = (() => { try { const k = 'ridearoundsf-tour', v = sessionStorage.getItem(k); sessionStorage.removeItem(k); return !!v; } catch { return false; } })(), PATIENCE = 9000;
 /** The hours, the sounds and the last way down count in seconds of the whole flight; the short one comes in here. */ let skipped = LENGTH - DROP;
 /** The flight comes in with the sunrise, and the sun climbs as it goes: [seconds of flying, hour]. At nine it first reaches into California Street; before that the street lies in flat shade. From then on the day goes by while you ride, round and round: [seconds of riding, hour]. The best of the light longest, sunset after a quarter of an hour, then the lit city, a short late night and the next sunrise. An hour chosen by hand stays. */
@@ -22,7 +32,7 @@ function pass(dt: number) { clock += dt; mine = true; ctx.emit('daytime', { hour
 let ctx: Ctx, root: HTMLElement, state: State = 'title', carto: Carto, finds: Finds, hud: Hud, map: BigMap, pause: Pause, board: Board, photo: Photo, touch: Touch, roofs: Roofs | null = null, flight: Flight | null = null, focus: { x: number; z: number } | null = null, fog: HTMLElement, scooters: Int16Array | null = null, places: Place[] = [], place: Stand, grounded = false, quiet = false, draw: (() => void) | null = null, steady = 0, waited = 0, before: number = 0, bound = false, begun = 0, there = 0, rode = false;
 /** The sound of the flight in, from the press of the start button on. `hear` tells it every frame where the camera is and how fast it goes. */
 const air = new Air(), was = { x: 0, y: 0, z: 0, v: 0 }; function hear(t: number, dt: number) { const p = ctx.camera.position; if (dt > 0) { const v = Math.hypot(p.x - was.x, p.y - was.y, p.z - was.z) / dt; if (v < 1500) was.v += (v - was.v) * Math.min(1, dt * 9); } was.x = p.x; was.y = p.y; was.z = p.z; air.fly(t, was.v, p.y - Math.max(0, ctx.world.height(p.x, p.z)), LENGTH); }
-/** Everything stands still. */ const still = () => state === 'pause' || state === 'turn';
+/** Everything stands still. */ const still = () => state === 'ticket' || state === 'pause' || state === 'turn';
 const eye = () => (ctx as any).eyes as { yaw: number; tilt: number; third: boolean };
 function go(s: State) { state = s; root.classList.toggle('ride', s === 'ride' && !quiet); ctx.input.enabled = s === 'ride'; if (s !== 'ride') { hud?.said('mouse'); if (document.pointerLockElement) document.exitPointerLock(); touch.release(); ctx.input.keys.clear(); } else if (knows) setTimeout(() => { if (!caught) loose(); }, 500); /* core/input.ts tries to catch it again by itself */ ctx.paused = s === 'map' || s === 'photo' || still(); ctx.emit('journey', s); }
 /** The last look of the first flight: down California Street through a long lens, until the bridge stands large at its end; then the lens opens and it is the rider's own view. */
@@ -47,10 +57,10 @@ function open() {
   ctx.cameraman = dt => { if (still()) return; if (begun < 2) { hold(dt); setPose(ctx, TOUR ? a : b); return; } const f = flight; f?.frame(dt); if (f) { climb(skipped + f.t); hear(skipped + f.t, dt); } if (f && !f.over && TOUR) lens(smooth((f.t - LENGTH + 2.1) / 2.1)); };
 }
 let fly = (_whole: boolean) => {};
-/** The title stays until somebody has pressed its button; then it dives into the fog at once (early.js). The fog opens as soon as the bay and the distant city are here and the graphics card has them (main.ts loads them first), or fifteen seconds have gone by. The city around the landing place comes meanwhile and while we fly; the flight waits for its ground on the way. Nothing on the way cuts it short: too many did that by accident and never saw it. */
+/** The title stays until somebody has pressed its button; then it dives into the fog at once (early.js). The fog opens after the logos have been shown and the bay and the distant city are here and the graphics card has them (main.ts loads them first), or fifteen seconds have gone by. The city around the landing place comes meanwhile and while we fly; the flight waits for its ground on the way. Nothing on the way cuts it short: too many did that by accident and never saw it. */
 function hold(dt: number) {
   const c = ctx as any, T = title(), on = !T || T.none || !!T.pressed, now = performance.now(); waited ||= now; steady = c.flyable && c.sent() && dt ? steady + 1 : 0; if (steady > 1 || now - waited > 15000) there ||= now; T?.progress(c.flyable ? Math.min(1, .8 + steady * .1) : .55);
-  if (c.here || TOUR && c.flyable) void air.load(new URL('sound/', document.baseURI).href); if (T?.pressed && T.ac) { if (!air.on) { air.start(T.ac, settings.volume); T.hush?.(); } air.fly(Math.min(1.9, (now - T.pressed) / 1000), 260, 90, LENGTH); } if (begun || !there || !on || T?.up || T && !T.none && !calm && now - T.pressed < DIVE) return;
+  if (c.here || TOUR && c.flyable) void air.load(new URL('sound/', document.baseURI).href); if (T?.pressed && T.ac) { if (!air.on) { air.start(T.ac, settings.volume); T.hush?.(); } air.fly(Math.min(1.9, (now - T.pressed) / 1000), 260, 90, LENGTH); } if (begun || !there || !on || T?.up || T && !T.none && now - T.pressed < (calm ? 3000 : DIVE)) return;
   begun = 1; c.start = { idle: T ? Math.max(0, T.pressed - there) / 1000 : 0 }; c.emit('start'); if (calm) { begun = 3; c.titled = false; cut(); return; } c.curtain = c.titled = false; fly(TOUR || !given && !c.here && there > PATIENCE); T?.leave(); begun = 2;
 }
 /** For tools that want to be on the street soon. */
@@ -122,6 +132,12 @@ function bind() { bound = true; const I = ctx.input as any, free = (c: string) =
 function keys() {
   /** In the photo mode Q and E are up and down, whatever they do outside, unless they steer. */ const lens = (e: KeyboardEvent, c: string) => /^Key[QE]$/.test(e.code) && !/^Key[WASD]$/.test(c) ? e.code : c;
   addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const c = ctx.input.code(e), stopIt = () => { e.stopImmediatePropagation(); e.preventDefault(); };
+    if (state === 'ticket') {
+      e.stopImmediatePropagation();
+      if (e.repeat || !['Tab', 'Escape', 'Enter', 'Space'].includes(c)) e.preventDefault();
+      return;
+    }
+    if (state === 'ride' && ctx.ride.car && !ctx.foot?.on && !e.repeat && controls?.press(c)) { stopIt(); return; }
     if (state === 'title' || state === 'fly' || state === 'turn') { if (/^(F\d+|Tab|Shift|Alt|Meta|Control|Caps)/.test(e.key) || e.repeat) return; stopIt(); return; }
     if (state === 'map') { if (map.key(e)) e.stopImmediatePropagation(); else if (c === 'Escape' || c === 'KeyM') { stopIt(); hideMap(); } return; } if (state === 'pause') { if (c === 'Escape' || c === 'KeyP' && !board.open) { stopIt(); if (!pause.back()) resume(); } else { if (!e.repeat && pause.key(e)) e.preventDefault(); e.stopImmediatePropagation(); } return; }
     if (state === 'photo') { if (c === 'Escape' || c === 'KeyF') { stopIt(); unsnap(); } else if (c !== 'Tab') { if ((e.target as HTMLElement)?.tagName === 'BUTTON' && (c === 'Enter' || c === 'Space')) { e.stopImmediatePropagation(); return; } stopIt(); if (!e.repeat) photo.key(lens(e, c), true); } return; } }, true);
@@ -133,6 +149,11 @@ export const feature: Feature & Record<string, any> = {
     const quality = (q: string) => { keepSet('quality', q as '' | 'low' | 'mid' | 'high'); if (q) asked.set('q', q); else asked.delete('q'); if ((c as any).governor.pick(q || null)) return; const r = c.ride, h = (c as any).hour, u = new URLSearchParams(); u.set('q', q); u.set('at', [r.x.toFixed(1), r.z.toFixed(1), (r.yaw * 180 / Math.PI).toFixed(0)].join()); if (h !== undefined) u.set('hour', h.toFixed(2)); for (const k of ['only', 'skip', 'webgl']) if (asked.has(k)) u.set(k, asked.get(k)!); location.search = u.toString(); };
     board = new Board(c, { quality, day: { get: () => clock >= 0, set: on => { clock = on ? secondAt((c as any).hour ?? 16.5) : -1; keepSet('day', on); } }, get stories() { return finds.all.length; }, thumbs: () => pause.help(), touch: () => touch.on, leave: () => pause.back() }); c.on('set', (n: string) => { root.classList.toggle('bare', !settings.hud); if (n === 'units' || n === 'keys' || n === 'hints' || n === 'stories') hud.renew(); }); root.classList.toggle('bare', !settings.hud);
     pause = new Pause(c, finds, board, { resume, map: () => { pause.hide(); state = 'ride'; showMap(); }, record: () => { resume(); ctx.trail?.toggle(); }, rides: () => { resume(); ctx.trail?.show(); }, photo: snap, camera: step, road: () => { resume(); road(); }, again: () => { try { sessionStorage.setItem('ridearoundsf-tour', '1'); } catch { /* then the short one */ } location.href = location.pathname + (asked.has('q') ? '?q=' + asked.get('q') : ''); } });
+    sign = el('div', 'j-limit', 'SPEED<br>LIMIT<b></b><span></span>');
+    sign.hidden = true; hud.root.append(sign);
+    c.emergency = new Emergency(c);
+    c.schoolBus = new SchoolBus(c,busModel(c.scene));
+    controls = driverPanel(ctx,driving,hud.root);
     fog = el('div', 'j-fog'); root.append(hud.root, touch.root, photo.root, map.root, pause.root, board.rate, fog); touch.change = () => { root.classList.toggle('touch', touch.on); setTimeout(() => hud.size(), 60); }; touch.looking = () => state === 'ride'; root.classList.toggle('touch', touch.on); hud.dial.onclick = () => answered(() => showMap()); hud.size();
     for (const [n, d, f] of [['Step back or in', '<path d="M3 12s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.4"/>', step], ['Pause', '<path d="M9 5v14M15 5v14"/>', stop]] as const) { const b = el('button', '', `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`); b.setAttribute('aria-label', n); b.onclick = f; if (f === step) b.className = 'eye'; hud.touchbar.append(b); } touch.scooter = scooter; touch.camera = step; hud.reached = v => touch.show(walks, v); c.on('mouse', mouse);
     // tiles come in around the landing place while the camera is still far away
@@ -147,5 +168,26 @@ export const feature: Feature & Record<string, any> = {
     c.on('resize', () => { hud.size(); map.resize(); }); c.on('daytime', () => { if (!mine) clock = -1; }); keys(); Object.assign(feature, { go, travel, veil, riding, scooter, road, showMap, hideMap, snap, unsnap, stop, resume, land, places: () => places, hud, map, finds, photo, pause, board, carto, over: top, stand: (x: number, z: number, l?: number) => stand(c, x, z, l), behind: (p: Stand, d: number) => behind(c, p, d) }); Object.defineProperties(feature, { state: { get: () => state }, flight: { get: () => flight }, begun: { get: () => begun }, /** Seconds of the day that have gone by, for tests. */ clock: { get: () => clock, set: (v: number) => { clock = v; } } });
     document.addEventListener('visibilitychange', () => { if (state === 'fly') air.hush(document.hidden); }); const T = title(); if (T) T.turned = turned; if (plain) { c.input.enabled = true; go('ride'); if (T?.up) turned(true); return; } if (!asked.has('hour')) { mine = true; c.emit('daytime', { hour: calm ? DAY[0][1] : at(RISE, TOUR ? 0 : skipped), now: true }); mine = false; clock = 0; } put(begin(c) ?? stand(c, START.x, START.z, START.look)); focus = place; open();
   },
-  frame(dt) { board.frame(dt); if (!bound) bind(); if (afoot(ctx) !== walks) change(!walks); if (clock >= 0 && state === 'ride') pass(dt); if (state === 'ride' && !quiet) { const own = !afoot(ctx) && !eye().third; if (own !== looksOut) root.classList.toggle('own', looksOut = own); hud.frame(dt, true); if (touch.on) touch.tell(ctx.ride.speed); } }
+  step(dt, c) {
+    if (state !== 'ride' || c.paused || c.cameraman) return;
+    const event = driving.step(dt, c);
+    if (!event) return;
+    hud.hush();
+    go('ticket');
+    showTicket(root, event, () => { ctx.input.keys.clear(); go('ride'); });
+  },
+  frame(dt) {
+    const limit = ctx.ride.car && driving.limit;
+    controls.frame();
+    sign.hidden = !limit;
+    if (limit) {
+      if (sign.title !== limit.source || sign.dataset.limit !== String(limit.mph)) {
+        sign.title = limit.source;
+        sign.dataset.limit = String(limit.mph);
+        sign.querySelector('b')!.textContent = String(limit.mph);
+        sign.querySelector('span')!.textContent = limit.source.endsWith('estimate') ? 'EST. MPH' : 'MPH';
+      }
+      sign.classList.toggle('over', Math.round(Math.abs(ctx.ride.speed) * MPH) > limit.mph);
+    }
+    board.frame(dt); if (!bound) bind(); if (afoot(ctx) !== walks) change(!walks); if (clock >= 0 && state === 'ride') pass(dt); if (state === 'ride' && !quiet) { const own = !ctx.ride.car && !afoot(ctx) && !eye().third; if (own !== looksOut) root.classList.toggle('own', looksOut = own); hud.frame(dt, true); if (touch.on) touch.tell(ctx.ride.speed); } }
 };

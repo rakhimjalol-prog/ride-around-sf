@@ -159,13 +159,14 @@ export class Cockpit {
     this.material.color.setScalar(1 - .73 * dark);
     this.wheel.rotation.z = -r.steer * 6;
     const km = metric(), speed = Math.round(Math.abs(r.speed) * (km ? 3.6 : MPH));
-    const gear = r.speed < -.05 ? 'R' : 'D', key = gear + speed + km;
+    const gear = r.parked ? 'P' : r.speed < -.05 ? 'R' : 'D';
+    const key = gear + speed + km + r.indicator + r.headlights;
     if (this.last === key) return;
     this.last = key;
     const c = this.display.getContext('2d')!;
     c.fillStyle = '#07121d'; c.fillRect(0, 0, 768, 288);
     c.lineWidth = 9; c.lineCap = 'round';
-    for (const [fraction, colour] of [[1, '#223b50'], [Math.min(1, Math.abs(r.speed) / 18), '#63d6ff']] as const) {
+    for (const [fraction, colour] of [[1, '#223b50'], [Math.min(1, Math.abs(r.speed) / 34), '#63d6ff']] as const) {
       c.beginPath(); c.arc(384, 181, 145, Math.PI, Math.PI * (1 + fraction));
       c.strokeStyle = colour; c.stroke();
     }
@@ -173,6 +174,10 @@ export class Cockpit {
     c.fillText(String(speed), 384, 174);
     c.font = '34px sans-serif'; c.fillStyle = '#b7cfdf'; c.fillText(km ? 'km/h' : 'mph', 384, 222);
     c.font = 'bold 60px sans-serif'; c.fillStyle = gear === 'R' ? '#ffb751' : '#63d6ff'; c.fillText(gear, 144, 164);
+    if (r.indicator) {
+      c.fillStyle = '#77df9d'; c.fillText(r.indicator < 0 ? '◀' : '▶', r.indicator < 0 ? 144 : 624, 76);
+    }
+    if (r.headlights) { c.font = 'bold 28px sans-serif'; c.fillStyle = '#77df9d'; c.fillText('LIGHTS',624,160); }
     this.texture.needsUpdate = true;
   }
 }

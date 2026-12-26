@@ -3,6 +3,7 @@ import type { Ctx } from '../../core/types'; import type { Edge } from '../../co
 import { BAG, CALL, PHOTO, TEXT, type Clip, type Figure, type Herd } from './gpu'; import { bag, cast, dress, pick, some } from './cast'; import { P, type Ways } from './ways'; import type { Lender } from './lend';
 export const WALKS = 0, WAITS = 1, CROSSES = 2, STANDS = 3, SITS = 4, ROAMS = 5, JUMPS = 6, LED = 7, /** How far to the right of a grown-up the child goes that holds the hand: both clips have it at .24. */ HAND = .48; const { sin, cos, hypot, atan2, min, max, abs, PI, random: rnd, sign } = Math, angle = (a: number) => { a = (a + PI) % (2 * PI); return a < 0 ? a + PI : a - PI; };
 export class Person implements Solid {
+  get crossing() { return this.mode === CROSSES && this.on && !this.gone; }
   x = 0; z = 0; r = .27; kind = 'person'; ref: any; on = false; y = 0; yaw = 0; talking = false;
   f!: Figure; scale = 1; flags = 0; pace = 1; gait = 'walk'; still = 'idle'; jog = false; woman = false;
   mode = 0; edge!: Edge; side = 1; dir = 1; s = 0; lane = .5; hx = 0; hz = 0; /** For crossing: the street that is crossed, the crossing's node, the far side. */ over: Edge | null = null; node = 0; ox = 0; oz = 0;

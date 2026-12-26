@@ -28,7 +28,7 @@ export const feature: Feature & { stats: { full: number; lists: number } } = {
   },
   frame(_, ctx) { if (!near) return; near.group.visible = tier(ctx).under; if (near.group.visible) near.frame(ctx); },
   tile(t) {
-    const b = t.built.ground; if (!b || !mat) return; t.data.ramps = b.ramps; (t.data as any).kinds = b.kinds;      // the scooter rolls down them too; trees ask what kind of green it is
+    const b = t.built.ground; if (!b || !mat) return; t.data.roadPaint = b.roadPaint; t.data.ramps = b.ramps; (t.data as any).kinds = b.kinds;      // the scooter rolls down them too; trees ask what kind of green it is
     const layer = free.pop() ?? 0, stats = feature.stats,  c = b.ground.attrs.cls.array as Uint8Array; for (let k = 3; k < c.length; k += 4) c[k] = layer; stats.full = Math.max(stats.full, b.ground.full); stats.lists = Math.max(stats.lists, b.ground.lists);
     if (layer) { (data.image.data as unknown as Uint32Array).set(b.data, layer * SIZE); data.addLayerUpdate(layer); data.needsUpdate = true; }
     const g = geometry(b.ground, t) /* gas stations and litter look at it, some of them late */, m = new THREE.Mesh(g, mat); m.position.set(t.data.x0, 0, t.data.z0); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); const key = `${t.i}_${t.j}`; const mine = { data: t.data, litter: b.litter, kinds: b.kinds }; if (t.lod === 0) near?.tiles.set(key, mine); else near?.tiles.delete(key); if (near) near.stale = true;

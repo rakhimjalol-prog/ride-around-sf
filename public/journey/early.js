@@ -98,16 +98,28 @@
     '#jt button{pointer-events:auto;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;display:inline-flex;align-items:center;gap:.6em;margin:0;border:0;border-radius:12px;padding:.9em 1.15em .84em 1.35em;background:#a83420;color:#fffaf0;font:700 1em/1 Commissioner,system-ui,sans-serif;letter-spacing:-.005em;box-shadow:0 12px 28px -10px rgba(110,34,18,.6);transition:background .2s,transform .2s}' +
     '#jt button:hover{background:#bd3d27}#jt button:active{transform:translateY(1px)}#jt button:focus-visible{outline:3px solid #17292c;outline-offset:3px}#jt button svg{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;animation:jtb 1.5s ease-in-out infinite alternate}@keyframes jtb{from{transform:translateY(-.13em)}to{transform:translateY(.13em)}}' +
     '#jt .st span{font-size:.8em;font-weight:500;opacity:.82}' +
+    // Keep both marks in the foreground as the bridge disappears into the clouds.
+    '#jt .brands{position:absolute;left:50%;top:85%;transform:translate(-50%,-50%) scale(.76);display:flex;align-items:center;gap:.42em;font-size:min(12vh,12vw,84px);white-space:nowrap;transition:top .8s ease,transform .8s ease,opacity .45s}' +
+    '#jt .brands img{height:1em;width:auto;display:block}#jt .brands .game{display:flex;gap:.2em;align-items:center;border-left:1px solid #17292c55;padding-left:.42em}' +
+    '#jt .game img{border-radius:.22em}#jt .game span{font-size:.39em;line-height:1.02;font-weight:300;letter-spacing:-.025em}#jt .game b{display:block;font-weight:800;letter-spacing:-.035em}' +
+    '#jt.dive .brands{top:48%;transform:translate(-50%,-50%)}#jt.go .brands{opacity:0}#jt.turn .brands{visibility:hidden}' +
+    '@media (prefers-reduced-motion:reduce){#jt .brands{transition:none}}' +
     // the dive: everything comes nearer, the near fog first; then only fog, with heaps of it flying past without end
     '#jt.dive .st{opacity:0;transition-duration:.18s}#jt.dive button{pointer-events:none}#jt.dive h1{opacity:0;scale:1.5;transition:opacity .5s ease-in,scale .9s cubic-bezier(.5,0,.9,.6)}#jt h1{transform-origin:0 100%}' +
     '#jt.dive .sun{scale:3.4;transition:scale 1.5s cubic-bezier(.45,0,.8,.6)}#jt.dive .back{scale:7;opacity:0;transition:scale 1.4s cubic-bezier(.45,0,.85,.55),opacity .35s ease .72s}#jt.dive .f1{scale:5;opacity:0;transition:scale 1.25s cubic-bezier(.4,0,.8,.6),opacity .4s ease .7s}#jt.dive .f2{scale:7;opacity:0;transition:scale 1s cubic-bezier(.35,0,.75,.6),opacity .35s ease .5s}' +
     '#jt .fog{position:absolute;inset:0;overflow:hidden;opacity:0;background:radial-gradient(circle at 58% 46%,#fff4de 0%,#f4e6cf 26%,#ddd6c9 62%,#c2c8c8 100%)}#jt.dive .fog{opacity:1;transition:opacity .6s ease .22s}#jt .fog i{position:absolute;width:76vmax;height:60vmax;margin:-30vmax -38vmax;opacity:0;will-change:transform,opacity}#jt.dive .fog i{animation:jtp 1.44s linear infinite}' +
     '@keyframes jtp{0%{transform:translate3d(0,0,0) scale(.2);opacity:0}30%{opacity:.75}45%{transform:translate3d(calc(var(--a)*.2),calc(var(--b)*.2),0) scale(.7)}72%{opacity:.95}100%{transform:translate3d(var(--a),var(--b),0) scale(3.4);opacity:0}}' +
-    '#jt .late{position:absolute;left:0;right:0;bottom:13vh;text-align:center;font-weight:700;font-size:clamp(17px,1.4vw,21px);opacity:0;transition:opacity .3s}#jt.dive .late{animation:jtl .8s ease 3.2s both}@keyframes jtl{from{opacity:0}to{opacity:1}}' +
+    '#jt .late{position:absolute;left:0;right:0;bottom:13vh;text-align:center;font-weight:700;font-size:clamp(17px,1.4vw,21px);opacity:0;transition:opacity .3s}#jt.dive .late{animation:jtl .8s ease 5s both}@keyframes jtl{from{opacity:0}to{opacity:1}}' +
     '@media (max-aspect-ratio:3/4){#jt h1{font-size:14.2vw}#jt .in{top:14vh}#jt .sun{left:78%}}@media (max-height:480px){#jt h1{font-size:15vh}#jt .in{top:max(8vh,env(safe-area-inset-top))}#jt .st{margin-top:3.6vh}#jt button{padding:.82em 1.1em .76em 1.25em}}' +
     '#jt.turn .st{visibility:hidden}#jt.go .sky{opacity:0}#jt.go h1{opacity:0}#jt.go .st{opacity:0}#jt.go button{pointer-events:none}#jt.dive.go .sky{visibility:hidden}#jt.dive.go .fog{opacity:0;transition:opacity 1s cubic-bezier(.3,0,.6,1)}#jt.dive.go .late{visibility:hidden}' + (calm ? '#jt *{animation:none!important}#jt.dive h1,#jt.dive .sun,#jt.dive canvas{scale:none!important}#jt.dive .late{opacity:1}' : '');
   document.head.appendChild(css);
   var el = document.createElement('div'); el.id = 'jt'; el.innerHTML = '<div class="sky"><div class="sun"></div><canvas class="back"></canvas><canvas class="f1"></canvas><canvas class="f2"></canvas></div><div class="fog"></div><div class="in"><h1><b>Ride Around</b> San Francisco</h1><div class="st"><button type="button">Drop me in SF<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.5 12.5 12 19l6.5-6.5"/></svg></button><span>Better with the sound on</span></div></div><div class="late">The fog is lifting</div>'; el.querySelector('button').onclick = press; el.querySelector('button').onpointerdown = function (e) { if (e.pointerType === 'mouse' && !e.button && !robot) sound(); }; T.el = el;
+  var brands = D.createElement('div');
+  brands.className = 'brands';
+  brands.innerHTML = '<img alt="Mirai Traffic School"><div class="game"><img alt=""><span><b>Ride Around</b> San Francisco</span></div>';
+  brands.querySelector('img').src = base + 'mirai-logo.webp';
+  brands.querySelector('.game img').src = base + '../icon.png';
+  el.appendChild(brands);
   (document.body || document.documentElement).appendChild(el);
   var sun = el.querySelector('.sun'), cv = el.querySelectorAll('.sky canvas');
   /** Draws the picture for the shape the window has now; again when a phone has been turned. */

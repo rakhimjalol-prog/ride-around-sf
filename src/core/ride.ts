@@ -20,12 +20,20 @@ export class Ride {
   constructor(private ctx: Ctx) {}
   hatch?: { front: number; rear: number; len: number; wide: number; r: number };
   car = false;
+  indicator: -1 | 0 | 1 = 0;
+  lights: 'auto' | 'on' | 'off' = 'auto';
+  parked = false;
+  practiceFog = false;
+  get headlights() { return this.lights === 'on' || (this.lights === 'auto' && ((this.ctx.night ?? 0) > .25 || this.practiceFog)); }
+  carImpact: { speed: number; kind: string } | null = null;
+  private obstacle = '';
   cockpit = false;
   spin = 0;
 
   switchVehicle() {
     if (!this.hatch || this.locked || this.ctx.foot?.on || this.ctx.foot?.act || Math.abs(this.speed) > .25) return false;
     this.car = !this.car;
+    this.parked = this.practiceFog = false; this.indicator = 0; this.lights = 'auto';
     if (this.car && !this.fits(this.x, this.z, this.y, this.yaw)) {
       const place = this.berth(this.x, this.z, this.yaw);
       if (!place) { this.car = false; return false; }
@@ -38,10 +46,18 @@ export class Ride {
 
   // Three overlapping discs cover the bumpers and cabin, including when reversing.
   private fits(x: number, z: number, y: number, yaw: number) {
+    this.obstacle = '';
     const body = this.hatch!, radius = body.wide / 2, offset = body.len / 2 - radius;
     for (let i = -1; i <= 1; i++) {
       const u = x + i * offset * Math.sin(yaw), v = z - i * offset * Math.cos(yaw);
-      if (!inArea(u, v, radius) || !this.ctx.world.free(u, v, y, radius, true)) return false;
+      if (!inArea(u, v, radius)) return false;
+      const world = this.ctx.world, ground = world.ground(u, v, y);
+      if (!ground.deck && ground.cls === WATER) return false;
+      const hit = world.collide(u, v, radius, ground.y, true).hit;
+      if (hit || (!(ground.deck && ground.y > world.height(u, v) + 2.2) && world.inside(u, v))) {
+        this.obstacle = hit?.kind || 'wall';
+        return false;
+      }
     }
     return true;
   }
@@ -56,7 +72,10 @@ export class Ride {
     this.apart += dt; this.blocked = '';
     if (!this.fits(x, z, this.y, this.yaw) || this.off(x, z)) {
       this.yaw = oldYaw;
-      this.blocked = this.off(x, z) || 'wall';
+      this.blocked = this.obstacle || this.off(x, z) || 'wall';
+      if (this.obstacle && this.apart > .15 && Math.abs(v) > .12) {
+        this.carImpact = { speed: Math.abs(v), kind: this.obstacle };
+      }
       if (this.apart > .15 && Math.abs(v) > 2) { this.hits++; this.bump = Math.min(1, Math.abs(v) / 8); }
       this.apart = 0;
       return 0;
@@ -68,6 +87,7 @@ export class Ride {
   get forward() { return { x: Math.sin(this.yaw), z: -Math.cos(this.yaw) }; }
   /** Sets the scooter down. Without y: on the street that runs there, be it on a bridge or under one. A place where nobody can stand (in a house, a tree, the bay) becomes the nearest good one. */
   put(x: number, z: number, yaw = this.yaw, y?: number) {
+    this.indicator = 0; this.parked = this.practiceFog = false;
     this.ctx.foot?.end(); const W = this.ctx.world;
     if (!inArea(x, z, 1)) {
       x = clamp(x, WEST + 2, EAST - 2);
@@ -86,23 +106,29 @@ export class Ride {
   /** Real time in, whole physics steps out. */
   advance(dt: number, more: (dt: number) => void) {
     const F = this.ctx.foot; if (F?.on) { const n = Math.ceil(dt / STEP - 1e-3); for (let k = 0; k < n; k++) F.step(dt / n); this.left = Math.min(this.left + dt, .1); while (this.left >= STEP) { more(STEP); this.left -= STEP; } return; }      // on foot exactly as far as the clock: a camera this close shows every hundredth of a second
-    this.left = Math.min(this.left + dt, .1); while (this.left >= STEP) { this.step(STEP); more(STEP); this.left -= STEP; }
+    this.left = Math.min(this.left + dt, .1); while (this.left >= STEP) { this.step(STEP); more(STEP); this.left -= STEP; if (this.ctx.paused) { this.left = 0; break; } }
   }
   step(dt: number) {
+    this.carImpact = null;
     if (this.locked || this.ctx.foot?.step(dt)) return; const w = this.ctx.input.want(), W = this.ctx.world; let v = this.speed;
+    if (this.car && this.parked) {
+      this.speed = 0;
+      this.steer += (w.steer * .57 - this.steer) * Math.min(1, dt * 10);
+      return;
+    }
     // how the ground tilts along the way: measured between the wheels
     const car = this.car ? this.hatch : undefined, base = car ? car.front - car.rear : LONG;
     const f = this.forward, h = base / 2, A = W.ground(this.x + f.x * h, this.z + f.z * h, this.y), B = W.ground(this.x - f.x * h, this.z - f.z * h, this.y), g = clamp((A.y - B.y) / base, -.6, .6); this.grade += (g - this.grade) * Math.min(1, dt * 9); this.deck = A.deck; this.cls = A.cls;
     const soft = A.cls === SAND ? 3.4 : A.cls === GRASS || A.cls === WOOD ? 1.1 : 0, brake = clamp(w.brake, 0, 1), rolls = this.knock > 0 && !brake, gas = rolls ? 0 : clamp(w.gas, 0, 1), on = w.gas > .3 || !car && w.kick; if (this.knock > 0) this.knock -= dt; this.gas += (gas - this.gas) * Math.min(1, dt * 6); this.brake += ((v > .1 || this.ctx.input.rest ? brake : 0) - this.brake) * Math.min(1, dt * 10);
     // a 1000 W hub motor pushing 95 kg: strong off the line, governed at 18 mph on the flat, out of breath on the steep blocks. A kick helps.
-    const top = (car ? 35 : 18) / MPH, kick = !car && w.kick && !rolls && v < 24 / MPH ? 1 : 0; this.kicking += (kick - this.kicking) * Math.min(1, dt * 5);
+    const top = (car ? 75 : 18) / MPH, kick = !car && w.kick && !rolls && v < 24 / MPH ? 1 : 0; this.kicking += (kick - this.kicking) * Math.min(1, dt * 5);
     let a = gas * (v < top ? (car ? 4.4 : Math.min(2.7, 1250 / (95 * Math.max(v, 1.6)))) * clamp((top - v) / .8, 0, 1) : 0) + kick * 1.15; const slope = Math.sin(Math.atan(this.grade)) * 9.81; if (gas > 0 || kick) a += (Math.max(slope, 0) * .97 + soft) * clamp((2.8 - v) / .5, 0, 1);   // whatever the hill or the sand: at a walking pace one always gets on
     a -= slope + (v > 0 ? .1 + v * v * .0036 + soft : 0); if (brake) a -= brake * (car ? 8 : 5.2);
     // the brake stops it; held on, or pressed while it stands, it takes the scooter back
     const back = brake > 0 && v < .25; if (!brake) this.stood = 9; else if (!back) this.stood = 0; else this.stood += dt;
     if (back) v = v > .02 ? Math.max(0, v - dt * 5.2 * brake) : this.stood < WAIT || this.ctx.input.rest ? Math.min(0, v + dt * 6) : Math.max(v - dt * PULL * brake, -BACK * brake);
     else if (v < 0) v = Math.min(0, v + dt * (gas > 0 || kick ? 7 : rolls ? 1.5 : 4)); else { if (!gas && !kick && v < .25) { v *= .9; a = 0; }        // standing on a hill, a foot goes down
-      v = clamp(v + a * dt, 0, 18); }
+      v = clamp(v + a * dt, 0, car ? 34 : 18); }
     // steering: quick at walking speed, small at speed, always through a lean. A thumb on glass has no feel for the middle: at speed it turns the bars less far, but they follow it sooner
     const oldYaw = this.yaw, lim = car ? .57 / (1 + .028 * v * v) : clamp(.62 / (1 + v * v * (w.thumb ? .075 : .055)), .035, .62), aim = clamp(w.steer, -1, 1) * lim; this.steer += (aim - this.steer) * Math.min(1, dt * (Math.abs(aim) > Math.abs(this.steer) ? w.thumb ? 9 : 5.5 : w.thumb ? 14 : 8)); const turn = v * Math.tan(this.steer) / base; this.yaw += turn * dt; if (this.swing) { const q = this.swing * Math.min(1, dt * 7); if (on && !brake) this.yaw += q; this.swing = Math.abs(this.swing) < .02 ? 0 : this.swing - q; } this.lean += ((car ? 0 : clamp(Math.atan(v * turn / 9.81), -.55, .55)) - this.lean) * Math.min(1, dt * 7);
     const px = this.x, pz = this.z; this.bump *= 1 - Math.min(1, dt * 5); if (this.walk && ((this.walk.back ? gas > 0 || kick : brake) || !this.push(dt))) { this.walk = null; this.apart = 0; } const most = Math.abs(v) * dt + .08; v = car ? this.drive(v, dt, oldYaw) : this.walk ? this.speed : this.move(v, dt, on, clamp(w.steer, -1, 1));

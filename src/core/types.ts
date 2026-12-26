@@ -3,6 +3,8 @@ import type { Guests } from './guests'; import type { Foot } from './foot'; impo
 export interface Tile { i: number; j: number; lod: 0 | 1; data: TileData; /** What the workers made; emptied once every feature has taken its part. */ built: Record<string, any>; /** Features are still taking theirs. */ open?: boolean }
 export interface TileView { object?: Object3D; dispose?(): void }
 export interface Ctx {
+  emergency?: import('../features/journey/emergency').Emergency;
+  schoolBus?: import('../features/journey/school-bus').SchoolBus;
   renderer: WebGPURenderer; scene: Scene; camera: PerspectiveCamera; canvas: HTMLCanvasElement; ui: HTMLElement; world: World; graph: Graph; ride: Ride; input: Input; quality: 'low' | 'mid' | 'high'; params: URLSearchParams;
   /** Seconds of game time; stands still while paused. */ time: number; paused: boolean; index: any;
   /** Light everyone shares: direction TO the sun, plus TSL uniforms for materials. */ sun: { dir: Vector3 }; u: { time: any; sunDir: any; eye: any; wind: any; night?: any; sunColor?: any; skyColor?: any };

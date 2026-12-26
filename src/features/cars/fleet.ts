@@ -37,6 +37,7 @@ export class Fleet {
     });
     const quad = new THREE.BufferGeometry(); quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1]), 3)); quad.setIndex([0, 1, 2, 0, 2, 3]); this.blob = new Group(quad, under(), 0, 6, 256, 1); this.root.add(this.blob.mesh); this.root.name = 'cars'; ctx.scene.add(this.root); this.ready = true;
   }
+  bodyGeometry(kind: number) { return this.bodies[kind].sets[0].mesh.geometry; }
   private mirrors = false;
   begin(cam: THREE.PerspectiveCamera, mirrors = false) {
     this.mirrors = mirrors;

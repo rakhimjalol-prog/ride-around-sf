@@ -41,6 +41,7 @@ export const feature: Feature = {
   frame(dt) {
     lamps.frame(ctx.camera);
     if (blend < 1) { blend = Math.min(1, blend + dt / 2.2); const k = blend * blend * (3 - 2 * blend); let d = want - from; if (d > 12) d -= 24; if (d < -12) d += 24; set(from + d * k); } else if (goal >= 0) glide();
+    veil.practiceFog.value = ctx.ride.car && ctx.ride.practiceFog ? 1 : 0;
     const t = ctx.time; veil.drift.value.set(t * TUNE.drift[0], t * TUNE.drift[1]); dome.wind.value.set(-t * 14, t * 5); if (heaps) try { heaps.frame(ctx.camera.position.x, ctx.camera.position.z, WIND.set(SKY.from[0] - t * 11, SKY.from[1] + t * 4)); } catch (e) { console.error('light: no clouds', e); heaps = null; cast?.end(); } if (cast && heaps) cast.frame(dt, ctx.camera.position.x, ctx.camera.position.z, WIND, ctx.sun.dir.y, veil.keyDir.value);
   }
 };

@@ -1,3 +1,4 @@
+import { motorLanes } from '../../core/lanes';
 import { insideRoad } from '../../core/area';
 /** The cars that drive. No drawing in here and nothing thrown away per step: robots run it many times faster than real time, and tools/cars/drive.mjs without a browser.
  *  Every car lays a tape of points one metre apart along its lane, over the next crossings and a little behind itself; both axles run on that tape. Lanes, stop lines, signals, right of way and other cars only decide how fast it unrolls.
@@ -13,7 +14,7 @@ import { insideRoad } from '../../core/area';
  *  - events: `doors` { x, z, kind: 'bus' | 'coach' | 'streetcar', open } (reused object), `honk` the car itself, `car-near` { id, x, z, speed }. */
 import type { Edge, Graph } from '../../core/graph'; import * as Kinds from './kinds'; import { quat, STRIDE, type Parked } from './build'; import type { Stop, Stops } from './stops'; import type { Halt } from '../../core/guests'; import type { Fares } from './fares';
 const { BUS, KINDS, TAXI, colour, onRoad } = Kinds, ROBO: number = (Kinds as any).ROBO ?? -1, COACH: number = (Kinds as any).COACH ?? -1;
-const N = 256, M = N - 1, PARK = 2.2, BIKE = 1.65, AHEAD = 72, TICK = 8, { abs, atan2, ceil, cos, exp, floor, hypot, max, min, PI, sin, sqrt } = Math;
+const N = 256, M = N - 1, AHEAD = 72, TICK = 8, { abs, atan2, ceil, cos, exp, floor, hypot, max, min, PI, sin, sqrt } = Math;
 export const SPEED: Record<string, number> = { trunk: 12.5, primary: 12.5, secondary: 12.1, tertiary: 11.3, residential: 9.5, unclassified: 8.6, living_street: 6.8 }, RANK: Record<string, number> = { trunk: 5, primary: 5, secondary: 4, tertiary: 3, residential: 1.5, unclassified: 1.2, living_street: 1 }, BUSY: Record<string, number> = { trunk: 1, primary: 1, secondary: .9, tertiary: .7, residential: .22, unclassified: .15, living_street: .03 };
 /** Market Street from 10th to Steuart: no private cars since January 2020. x of its two ends. */ const CLOSED = { name: 'Market Street', from: 1620, to: 3630 };
 const wrap = (a: number) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -24,6 +25,8 @@ export const NOBODY = 0, CAR = 1, RIDER = 2, THING = 3, LINE = 4, WHEEL = 5;
 export interface Around {
   /** Height of the road; false where the land is not loaded. */ height(x: number, z: number): number; has(x: number, z: number): boolean; /** 0 red, 1 yellow, 2 green. */ light(node: number, edge: number, time: number): number;
   rider: { car?: boolean; x: number; z: number; yaw: number; speed: number; on: boolean }; /** Where the traffic is wanted, and whether somebody would see a car appear there. */ at: { x: number; z: number }; seen(x: number, z: number): boolean; /** Is there a house between? */ hides?(x: number, z: number): boolean;
+  responding?(car: Car): boolean;
+  schoolGap?(car: Car): number;
   /** Parked cars, by tile. */ lots: () => Iterable<{ x: number; z: number; p: Parked | null }>; solids: Iterable<{ x: number; z: number; r: number; kind: string; ref?: any }>; honk(c: Car): void; join(c: Car): void; leave(c: Car): void;
   /** Is this road, and not pavement? */ road?(x: number, z: number): boolean; /** Hour of the day. */ hour?: number; /** A bus or coach: 1 comes to its stop, 2 opens the doors, 3 closes them, 0 is gone. c.stop is the stop. */ serve?(c: Car, what: 0 | 1 | 2 | 3): void;
 }
@@ -56,9 +59,10 @@ export class Traffic {
     const E = g.edges, n = E.length, ok = this.ok = new Uint8Array(n * 2), lo = this.lo = new Float32Array(n * 2), hi = this.hi = new Float32Array(n * 2), nl = this.nl = new Uint8Array(n * 2), hs = this.hs = new Float32Array(n * 2), he = this.he = new Float32Array(n * 2), s0 = this.s0 = new Float32Array(n * 2), s1 = this.s1 = new Float32Array(n * 2), rank = this.rank = new Float32Array(n), deg = this.deg = new Uint8Array(g.nx.length), top = this.top = new Float32Array(g.nx.length); this.fit = new Uint8Array(n * 2); this.shut = new Uint8Array(n * 2);
     for (const e of E) { const r = RANK[e.cls]; if (!r || e.tunnel || !e.ride || !insideRoad(e.pts, 12)) continue; rank[e.id] = r; for (const v of [e.a, e.b]) { deg[v]++; top[v] = max(top[v], r); } }
     const full: number[] = []; for (const e of E) {
-      if (!rank[e.id]) continue; const F = e.id * 2, B = F + 1, spare = e.wl + e.wr - e.lanes * 3 - (e.bike ? 1.7 : 0) - (e.rail === 1 && e.lanes < 3 ? 3 : 0), pr = spare >= 1.9 && !e.bridge ? PARK : 0, pl = spare >= 3.8 && !e.bridge ? PARK : 0; let br = e.bike ? BIKE : 0, bl = e.bike && !e.oneway ? BIKE : 0, R = e.wr - pr - br - (pr ? 0 : .35), L = -e.wl + pl + bl + (pl ? 0 : .35);
-      if (R - L < (e.oneway ? 2.6 : 5.2)) { R = e.wr - pr; L = -e.wl + pl; } full.push(e.id, L, R); let nb = e.oneway ? 0 : max(1, e.lanes >> 1), nf = max(1, e.lanes - nb); const c0 = !e.oneway && nf !== nb && min(R, -L) > 2.5 ? min(max(L + (R - L) * nb / (nf + nb), L * .5), R * .5) : 0;
-      lo[F] = e.oneway ? L : c0; hi[F] = R; lo[B] = -c0; hi[B] = -L; while (nf > 1 && (hi[F] - lo[F]) / nf < 2.75) nf--; while (nb > 1 && (hi[B] - lo[B]) / nb < 2.75) nb--; nl[F] = nf; nl[B] = nb;
+      if (!rank[e.id]) continue; const F = e.id * 2, B = F + 1;
+      const { L, R, start, divider, nf, nb } = motorLanes(e);
+      full.push(e.id, L, R);
+      lo[F] = start; hi[F] = R; lo[B] = -divider; hi[B] = -L; nl[F] = nf; nl[B] = nb;
       const back = (node: number, raw: number) => deg[node] > 2 || g.ctl[node] ? max(raw, 3) : max(min(raw, 6), 3); let a = back(e.a, e.sa), b = back(e.b, e.sb); const f = min(1, max(.5, e.len - 1) / (a + b)); a *= f; b *= f; s0[F] = a; s1[F] = b; s0[B] = b; s1[B] = a; const w = e.oneway ? 2.5 : 2.3;
       ok[F] = hi[F] - lo[F] >= w && e.len > 3 ? 1 : 0; ok[B] = !e.oneway && hi[B] - lo[B] >= w && e.len > 3 ? 1 : 0; this.edge(e, 0); const x0 = X, z0 = Z; this.edge(e, min(9, e.len)); hs[F] = atan2(X - x0, Z - z0); he[B] = wrap(hs[F] + PI); this.edge(e, e.len); const x1 = X, z1 = Z; this.edge(e, max(0, e.len - 9)); he[F] = atan2(x1 - X, z1 - Z); hs[B] = wrap(he[F] + PI);
     }
@@ -218,6 +222,18 @@ export class Traffic {
       if (g.type === FREE && !g.go) v0 = min(v0, sqrt((g.minor ? 4 : 7) ** 2 + 3.4 * max(0, d))); if (robo && abs(g.turn) > .5) v0 = min(v0, sqrt(6 + 2 * max(0, d))); if (d < v * v / (robo ? 2.6 : 3.6) + 7 && (k === 0 || c.gates[k - 1].go)) { if (this.may(c, g, d) && (!robo || this.sure(c, g, d, dt))) { g.go = true; if (c.wish > PLEA) for (const o of this.cars) if (o.other === c && o.who === CAR && o.wish < 3 && o.ng && o.gates[0].node === g.node) o.wish = 3; c.wish = 0; continue; } if (v < .3 && d < 3 && c.no > 3 && c.no < 8) c.wish += dt; else if (c.no === 3) c.wish = min(c.wish + dt * .7, PLEA + 3); else if (c.no === 1) c.wish = min(c.wish, 4); if (c.wish > 24) c.wish = 0; } wall = min(wall, max(0, g.i0 - nose)); if (robo && g.mood > 1) v0 = min(v0, .9); break;
     }
     if (robo) { if (c.pause > 0) { const d = max(0, c.shyAt - nose); wall = min(wall, d); c.pause -= v < .3 || d < .5 ? dt : dt * .35; if (v < .3) c.own = true; } if (c.brave > this.clock) v0 = min(v0, 3); if (c.own && v < .3) c.fuss += dt; else if (v > 2) c.fuss = 0; }
+    // A stopped school bus holds all required lanes, including opposing traffic.
+    const school = this.w.schoolGap?.(c) ?? Infinity;
+    if (school >= 0 && school < 60) {
+      wall = min(wall, max(0, school - 2));
+      c.free = 0;
+      if (school < 1) c.hold = this.clock + .2;
+    }
+    if (this.w.responding?.(c)) {
+      wall = min(wall, v*v/7);
+      c.free = 0;
+      if (v<.5) c.hold = this.clock + .2;
+    }
     // past somebody who is slower, if the other side is free
     if (!c.passing) { const o = c.other, p: Slow | null = c.gap > 24 || v0 < 5 || c.duty || bus && c.nc && c.calls[0].i < nose + 80 || c.fare && c.fare.S >= 0 && c.fare.S < nose + 60 ? null : c.who === RIDER ? r : c.who === WHEEL ? slow : c.who === CAR ? o && (o.duty > PULL || o.fuss > 2.5) ? o : null : c.who === THING && c.idle > 5 ? thing : null; if (p && p.speed < v0 - 1.3) this.overtake(c, v0, p); }
     else { const p = c.past!, along = (p.x - c.x) * c.sy + (p.z - c.z) * c.cy, half = (c.len + (p.len ?? 1.8)) / 2; c.passing += dt; if (along < -half - 1.3 || along > half + 30 || c.passing > 14 && along > half + 2) { if (c.aim > 0) this.stats.passed++; this.shift(c, 0, 14); c.passing = 0; c.past = null; } }

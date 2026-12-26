@@ -19,6 +19,7 @@ export function karlAt(x: number, z: number, land: number): [number, number] {
 export function karlLate(x: number, z: number): [number, number] { const w = 700 * Math.sin(z / 2600 + 2) + 300 * Math.sin(z / 900), d = 1 - ss(-13200, -10400, x + w); return [d * .9, 105 + 30 * ss(-10500, -14500, x)]; }
 const LID = 70, thickness = (h: any) => { const c = clamp(h, 0, LID); return c.mul(c).div(2 * LID).add(h.sub(LID).max(0)); };
 export class Veil {
+  practiceFog = uniform(0);
   sky = new THREE.DataTexture(new Uint16Array(SW * SH * 4), SW, SH, THREE.RGBAFormat, THREE.HalfFloatType); bank = new THREE.DataTexture(new Uint16Array(BW * BH * 4), BW, BH, THREE.RGBAFormat, THREE.HalfFloatType);
   sunDir: any; sun = uniform(new THREE.Vector3(1, 1, 1)); high = uniform(new THREE.Vector3(1, 1, 1)); glow = uniform(new THREE.Vector3(1, 1, 1)); flat = uniform(new THREE.Vector3(.3, .4, .5)); gain = uniform(1); night = uniform(0); /** The night sky: overhead, towards the horizon, and the glow of the city just above it. */ dark = uniform(new THREE.Vector3()); low = uniform(new THREE.Vector3()); town = uniform(new THREE.Vector3()); thick = uniform(1); hazy = uniform(1); /** Strength of the haze's glow round the sun. */ halo = uniform(1); drift = uniform(new THREE.Vector2()); keyDir = uniform(new THREE.Vector3(0, 1, 0));
   /** 0 = Karl lies where he does in the morning, 1 = far out, as in the afternoon. */ out = uniform(0);
@@ -59,7 +60,8 @@ export class Veil {
   fog() {
     return Fn(() => {
       const ro = cameraPosition, v = positionWorld.sub(ro), d = length(v).toVar(), rd = v.div(d.max(.001)).toVar(), k = rd.y.mul(d).div(TUNE.hazeTop).toVar(), kk = k.abs().lessThan(.001).select(float(1).sub(k.mul(.5)), exp(k.negate()).oneMinus().div(k)), tau = d.mul(exp(ro.y.max(0).div(-TUNE.hazeTop))).mul(kk).mul(this.hazy), T = exp(vec3(...TUNE.haze as [number, number, number]).mul(tau.negate())).toVar();
-      const S = this.air(vec3(rd.x, max(rd.y, .012), rd.z), .55), c = output.rgb.mul(T).add(S.mul(T.oneMinus())).toVar(), f = this.karl(ro, rd, d, this.many()).toVar(); return vec4(c.mul(f.a).add(f.rgb), output.a);
+      const S = this.air(vec3(rd.x, max(rd.y, .012), rd.z), .55), c = output.rgb.mul(T).add(S.mul(T.oneMinus())).toVar(), f = this.karl(ro, rd, d, this.many()).toVar(); const mist = smoothstep(3, 65, d).mul(this.practiceFog);
+      return vec4(mix(c.mul(f.a).add(f.rgb), S, mist), output.a);
     })();
   }
 }

@@ -27,7 +27,8 @@ const hash = (a: number, b: number) => { let h = Math.imul(a | 0, 374761393) ^ M
 let P = new Float32Array(3 * 60000), Q = new Int8Array(4 * 60000), C = new Uint8Array(4 * 60000), I = new Uint32Array(300000), nP = 0, nI = 0; const corners = new Int32Array(65 * 65 * 11);
 const point = (x: number, y: number, z: number, nx: number, ny: number, nz: number, c: number, e: number) => { if (nP * 4 >= C.length) { const p = P, q = Q, o = C; P = new Float32Array(p.length * 2); P.set(p); Q = new Int8Array(q.length * 2); Q.set(q); C = new Uint8Array(o.length * 2); C.set(o); } const a = nP * 3, b = nP * 4; P[a] = x; P[a + 1] = y; P[a + 2] = z; Q[b] = nx * 127; Q[b + 1] = ny * 127; Q[b + 2] = nz * 127; Q[b + 3] = 0; C[b] = c; C[b + 1] = e; C[b + 2] = 0; C[b + 3] = 0; return nP++; };
 const tri = (a: number, b: number, c: number) => { if (nI + 3 > I.length) { const o = I; I = new Uint32Array(o.length * 2); I.set(o); } I[nI] = a; I[nI + 1] = b; I[nI + 2] = c; nI += 3; };
-export function build(t: TileData, lod: 0 | 1): { ground: Mesh; data: Uint32Array; litter: Float32Array | null; kinds: Uint8Array | null; /** Garages' drives: x, z of the kerb in front, direction to the house (tile's corner = 0). For whoever parks cars. */ drives: Float32Array | null; ramps: Float32Array | null } {
+export function build(t: TileData, lod: 0 | 1): { roadPaint: Float32Array; ground: Mesh; data: Uint32Array; litter: Float32Array | null; kinds: Uint8Array | null; /** Garages' drives: x, z of the kerb in front, direction to the house (tile's corner = 0). For whoever parks cars. */ drives: Float32Array | null; ramps: Float32Array | null } {
+  const roadPaint: number[] = [];
   const cell = t.a.cell as Uint8Array, gp = t.a.gp as Uint16Array, gi = t.a.gi, q = T / 65535, nn = [0, 0, 0], M = marksOf(t.i, t.j, t.a), near = lod === 0;
   // --- ramps first: the skin and the kerbs are cut by them
   const ramps: Ramp[] = [], by = new Map<number, Ramp[]>(), over = (x: number, z: number, r: number, f: (k: number) => void) => { for (let c = Math.max(0, Math.floor((x - r) / CELL)); c <= Math.min(N - 1, Math.floor((x + r) / CELL)); c++) for (let w = Math.max(0, Math.floor((z - r) / CELL)); w <= Math.min(N - 1, Math.floor((z + r) / CELL)); w++) f(w * N + c); };
@@ -80,6 +81,13 @@ export function build(t: TileData, lod: 0 | 1): { ground: Mesh; data: Uint32Arra
   };
   for (let k = M.at; k < M.at + M.n; k++) {
     const a = M.w[0][k], b = M.w[1][k], c = M.w[2][k], d = M.w[3][k], type = c & 255, what = c >>> 8 & 255, hw = (c >>> 16) / 1000;
+    // Keep only the painted features used in car lessons, in world metres.
+    if (near && (type === KERB || type === 2 && what === 1 ||
+      type === 1 && (what === 2 || what === 3 || hw >= 1.2 && what <= 1) ||
+      type === SYM && ((what & 31) === 13 || (what & 31) === 0))) {
+      roadPaint.push(type, what, hw, t.x0 + dec(a & 65535), t.z0 + dec(a >>> 16),
+        t.x0 + dec(b & 65535), t.z0 + dec(b >>> 16));
+    }
     if (type === KERB) { colours.push([dec(a & 65535), dec(a >>> 16), dec(b & 65535), dec(b >>> 16), hw, what]); continue; } if (type === RAMP || type === LAMP) continue;
     if (type === BED) { if (near || what) add(a, b, c, d, -(c >>> 16 & 255) / 10, (c >>> 24) / 10 + (what ? .6 : 0), 0, 0, 1); continue; }
     if (!near && type === SYM) continue; const m = near ? .06 : .1; add(a, b, c, d, -hw - m, hw + m, type === SURF ? .95 : m, type === SURF ? .95 : m, type === SURF && what > 3 ? 2 : type === SYM || type === SURF ? 1 : type === TRACK ? 7 : 5);
@@ -142,5 +150,5 @@ export function build(t: TileData, lod: 0 | 1): { ground: Mesh; data: Uint32Arra
   const data = new Uint32Array(WIDE * HIGH * 4), count = new Uint16Array(4096), start = new Uint32Array(4097), n = rc.length; for (let k = 0; k < n; k++) count[rc[k]]++; const full = Math.max(...count); for (let k = 0; k < 4096; k++) { if (count[k] > 96) count[k] = 96; start[k + 1] = start[k] + count[k]; }
   const fill = new Uint16Array(4096); for (let k = 0; k < n; k++) { const c = rc[k], f = fill[c]; if (f >= count[c]) continue; const at = start[c] + f; if (at >= ROOM) continue; fill[c]++; const o = (HEAD + at) * 4, p = rp[k]; data[o] = w0[p]; data[o + 1] = w1[p]; data[o + 2] = w2[p]; data[o + 3] = w3[p]; }
   for (let k = 0; k < 4096; k++) data[k] = (Math.min(start[k], 16383) | (fill[k] && (data[(HEAD + start[k]) * 4 + 2] & 255) === NEAR ? 32768 : 0) | fill[k] << 16 | kinds[k] << 24) >>> 0;
-  return { ground: { attrs: { position: { array: P.slice(0, nP * 3), size: 3 }, normal: { array: Q.slice(0, nP * 4), size: 4, norm: true }, cls: { array: C.slice(0, nP * 4), size: 4, norm: true } }, index: I.slice(0, nI), lists: n, full }, data, litter: litter.length ? new Float32Array(litter) : null, kinds: near ? Uint8Array.from({ length: 4096 }, (_, k) => data[k] >>> 24) : null, drives: drives.length ? new Float32Array(drives) : null, ramps: ramps.length ? new Float32Array(ramps.flatMap(r => [r.x, r.z, r.nx, r.nz, r.hw, r.deep, r.flare])) : null };
+  return { roadPaint: new Float32Array(roadPaint), ground: { attrs: { position: { array: P.slice(0, nP * 3), size: 3 }, normal: { array: Q.slice(0, nP * 4), size: 4, norm: true }, cls: { array: C.slice(0, nP * 4), size: 4, norm: true } }, index: I.slice(0, nI), lists: n, full }, data, litter: litter.length ? new Float32Array(litter) : null, kinds: near ? Uint8Array.from({ length: 4096 }, (_, k) => data[k] >>> 24) : null, drives: drives.length ? new Float32Array(drives) : null, ramps: ramps.length ? new Float32Array(ramps.flatMap(r => [r.x, r.z, r.nx, r.nz, r.hw, r.deep, r.flare])) : null };
 }

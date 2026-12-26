@@ -20,6 +20,7 @@ export class TileData {
     const e = 3, a = this.height(x - e, z) - this.height(x + e, z), b = this.height(x, z - e) - this.height(x, z + e), l = Math.hypot(a, 2 * e, b); out[o] = a / l; out[o + 1] = 2 * e / l; out[o + 2] = b / l; return out;
   }
   /** Ramps in the kerb, seven numbers each, metres from the corner: x z, the way into the pavement nx nz, half width, depth, width of the flared sides. The ground feature brings them. */
+  roadPaint?: Float32Array;
   ramps?: Float32Array | null; private rcell?: Map<number, number[]>;
   /** How far the pavement comes down at a place because of a ramp (0 .. .124 m). The same shape as `dropAt` in features/ground/build.ts. */
   drop(x: number, z: number): number { const R = this.ramps; if (!R) return 0; if (!this.rcell) { this.rcell = new Map(); for (let k = 0; k < R.length; k += 7) { const r = R[k + 4] + R[k + 5] + .4; for (let c = Math.floor((R[k] - r) / CELL); c <= Math.floor((R[k] + r) / CELL); c++) for (let w = Math.floor((R[k + 1] - r) / CELL); w <= Math.floor((R[k + 1] + r) / CELL); w++) { const q = w * 128 + c, l = this.rcell.get(q); l ? l.push(k) : this.rcell.set(q, [k]); } } }

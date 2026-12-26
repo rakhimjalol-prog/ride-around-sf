@@ -1,11 +1,17 @@
 /** Cars: parked along the kerbs (build.ts, in the worker) and driving on the streets (traffic.ts); fleet.ts draws both. See docs/cars.md.
  *  For others: ctx.traffic.cars is the list of moving cars { id, x, y, z, yaw, speed, kind, lamps }, always the same array; forward = (sin yaw, cos yaw). Events: 'honk' {x, z}, 'car-near' {id, x, z, speed} once for each car that comes close. */
-import type { Ctx, Feature } from '../../core/types'; import type { TileData } from '../../core/tile'; import { tier } from '../../core/tiers'; import { Fleet, type Lot } from './fleet'; import { BRAKE, night, SLOW } from './paint'; import { colour, EMPTY, HAIL, KINDS } from './kinds'; import { Fares } from './fares'; import { Traffic, type Around, type Car, type Wheel } from './traffic'; import { Stops, clearKerb, inZone, type Stop } from './stops'; import { ROAD, YARD } from '../../core/tile';
+import type { Ctx, Feature } from '../../core/types'; import type { TileData } from '../../core/tile'; import { tier } from '../../core/tiers'; import { Fleet, type Lot } from './fleet'; import { BRAKE, LEFT, RIGHT, LIT, RUNNING, night, SLOW } from './paint'; import { colour, EMPTY, HAIL, KINDS } from './kinds'; import { Fares } from './fares'; import { Traffic, type Around, type Car, type Wheel } from './traffic'; import { Stops, clearKerb, inZone, type Stop } from './stops'; import { ROAD, YARD } from '../../core/tile';
+import { ambulance } from './ambulance';
 import { Cockpit } from './cockpit';
+import { miraiDecals } from './branding';
+let decals: ReturnType<typeof miraiDecals> | undefined;
+let medic: ReturnType<typeof ambulance> | undefined;
 let cockpit: Cockpit | undefined;
 const hatch = KINDS.findIndex(k => k.id === 'hatch'), rotation = new Float32Array(4);
 function drawDriver(ctx: Ctx, dark: number, lit: number) {
   const r = ctx.ride;
+  lit = r.headlights ? LIT | RUNNING : 0;
+  const blink = r.indicator && ctx.time % .8 < .4 ? (r.indicator < 0 ? LEFT : RIGHT) : 0;
   // The fleet faces local +Z. Ride yaw starts at -Z and increases clockwise.
   const yaw = (Math.PI - r.yaw) / 2, pitch = -r.pitch / 2;
   rotation[0] = Math.cos(yaw) * Math.sin(pitch);
@@ -16,7 +22,16 @@ function drawDriver(ctx: Ctx, dark: number, lit: number) {
   if (r.cockpit && !ctx.cameraman) {
     cockpit ??= new Cockpit(ctx.scene);
     cockpit.update(r, dark);
-  } else fleet.add(hatch, r.x, y, r.z, rotation, 0, colour(hatch, .82), -r.steer, r.spin, lit | (brake ? BRAKE : 0), 1, true);
+  } else {
+    fleet.add(hatch, r.x, y, r.z, rotation, 0, colour(hatch, .82), -r.steer, r.spin, lit | blink | (brake ? BRAKE : 0), 1, true);
+    if (!decals) {
+      decals = miraiDecals(fleet.bodyGeometry(hatch));
+      ctx.scene.add(decals);
+    }
+    decals.position.set(r.x, y, r.z);
+    decals.quaternion.fromArray(rotation);
+    decals.visible = decals.position.distanceTo(ctx.camera.position) < fleet.far[0];
+  }
   if (lit) fleet.beam(hatch, r.x, y, r.z, rotation, dark, brake);
 }
 const fleet = new Fleet(), ground = new Map<number, Lot>(), key = (x: number, z: number) => (Math.floor(x / 256) + 2048) * 4096 + Math.floor(z / 256) + 2048, NEAR = { id: 0, x: 0, z: 0, speed: 0 }, signals = import.meta.glob('../furniture/signals.ts');
@@ -59,7 +74,10 @@ export const feature: Feature & { guests: typeof guests } = {
     ctx.wait(fleet.load(ctx)); for (const k in signals) signals[k]().then((m: any) => { light = m.light; }, () => {}); list.own = list.cars; (ctx as any).traffic = list; Object.assign(feature, { fleet, ground }); stops = new Stops(ctx.graph); flag = ctx.index.props.indexOf('bus_stop');
     const drive = Number(ctx.params.get('traffic') ?? tier(ctx).traffic); if (!drive) return;
     const height = (x: number, z: number) => { const t = ground.get(key(x, z)); return t ? t.data!.height(x, z) : ctx.world.height(x, z); }, rider = { x: 0, z: 0, yaw: 0, speed: 0, on: true, car: false }, at = { x: 0, z: 0 };
-    const around: Around = { height, has: (x, z) => ground.has(key(x, z)), light: (n, e, t) => light ? light(n, e, t, ctx.graph) : plain(ctx, n, e, t), rider, at, lots: () => fleet.lots.values(), solids: ctx.world.moving as any,
+    const around: Around = {
+      responding: c => ctx.emergency?.yielding(c.x,c.z,c.sy,c.cy) ?? false,
+      schoolGap: c => ctx.schoolBus?.gap(c.x,c.z,c.sy,c.cy,c.len) ?? Infinity,
+      height, has: (x, z) => ground.has(key(x, z)), light: (n, e, t) => light ? light(n, e, t, ctx.graph) : plain(ctx, n, e, t), rider, at, lots: () => fleet.lots.values(), solids: ctx.world.moving as any,
       seen(x, z) { const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz); return d < 12 || dx * fx + dz * fz > d * wide; }, 
       /** Is there a house in between? */ hides(x, z) { const dx = x - cx, dz = z - cz, n = Math.hypot(dx, dz) / 3; let m = 0; for (let k = 1; k < n; k++) { const u = cx + dx * k / n, v = cz + dz * k / n; if (ground.get(key(u, v))?.data!.surface(u, v) === YARD && ++m > 2) return true; } return false; }, honk(c) { ctx.emit('honk', c); }, join() {}, leave(c) { solid(ctx, c, false); c.near = false; },
       road: (x, z) => ground.get(key(x, z))?.data!.surface(x, z) === ROAD, serve(c, what) { const near = Math.hypot(c.x - ctx.ride.x, c.z - ctx.ride.z) < 120; if (what < 2) halts(ctx, c, what === 1 && near); else { if (c.halt) c.halt.open = c.open; const f = KINDS[c.k].doors[0] ?? c.len / 2 - 1.7; DOORS.x = c.x + c.sy * f - c.cy * c.wide / 2; DOORS.z = c.z + c.cy * f + c.sy * c.wide / 2; DOORS.kind = c.role === 2 ? 'coach' : 'bus'; DOORS.open = what === 2; if (near) ctx.emit('doors', DOORS); } } }; traffic = new Traffic(ctx.graph, around);
@@ -74,7 +92,10 @@ export const feature: Feature & { guests: typeof guests } = {
     if (traffic?.on) { if (ctx.cameraman && ctx.time !== lastTime) { late = Math.min(late + dt, .1); while (late > 1 / 60) { late -= 1 / 60; run(1 / 60, ctx); } } lastTime = ctx.time; traffic.clock = ctx.time; }      // lights and cars go by the same clock
     if (!fleet.ready) return; const dark = night.value = (ctx as any).night ?? 0, lit = dark > .25 ? 24 : 0; fleet.begin(cam, ctx.ride.car && ctx.ride.cockpit && !ctx.cameraman);
     if (cockpit) cockpit.root.visible = false;
+    if (decals) decals.visible = false;
     if (ctx.ride.car) drawDriver(ctx, dark, lit);
+    if (ctx.emergency?.active) medic ??= ambulance(ctx.scene);
+    medic?.(ctx.emergency,fleet,ctx.time,dark);
     fleet.parked();
     if (traffic) for (const c of traffic.cars) { traffic.settle(c); fleet.add(c.k, c.x, c.y, c.z, c.q, 0, c.look, c.steer, c.spin, c.lamps | lit | (c.hazard > 0 ? SLOW : 0) | (c.fare ? HAIL | EMPTY : 0), c.here, false, c.doors); if (lit) fleet.beam(c.k, c.x, c.y, c.z, c.q, dark * c.here, !!(c.lamps & BRAKE)); } for (const g of guests) g(dark, lit); fleet.end();
   }

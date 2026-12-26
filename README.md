@@ -10,6 +10,8 @@ Inspired by [bikearoundnyc.com](https://bikearoundnyc.com) by [@anmoltukrel](htt
 
 ## Drive a car
 
+The car can exceed the displayed speed limit. **EST. MPH** marks an estimated limit. A [driving violation](docs/driving-rules.md#applying-the-list-to-this-game) pauses the game and shows a training ticket. Select **Resume driving** or press **Enter** to continue. Speeding tickets start at 5 mph over the limit. Slow to the limit to end a speeding episode.
+
 Press **V** while stopped on the scooter to switch to a hatchback. If there is too little room, the game looks for a nearby lane. You can also start in the car by adding `?vehicle=car` to the game URL.
 
 Press **C** to switch between the driver's seat and the chase camera. Look around with the mouse. To start inside the car, use `?vehicle=car&view=driver`.
@@ -17,6 +19,22 @@ Press **C** to switch between the driver's seat and the chase camera. Look aroun
 In the driver's seat, use the rearview mirror above the windshield and look to either side for the door mirrors. Reversing turns on the backup camera. Its colored lines estimate the rear corners’ path on level ground as you steer.
 
 Use **W** to accelerate, **A/D** to steer, and **S** to brake. Keep holding **S** to reverse. **B** sounds the horn and **R** returns you to the road. To walk, stop, press **V** to switch back to the scooter, then **E** to get off.
+
+### Car lessons
+
+Use the on-screen controls or these keys.
+
+| Key | Action |
+| --- | --- |
+| **Z / X** | Signal left or right. Press again to cancel. |
+| **H** | Cycle headlights through Auto, On and Off. |
+| **J** | Engage Park while stopped or release it to drive. Use **A / D** to turn the wheels. |
+| **I** | While stopped near a crash, simulate helping and exchanging information. |
+| **K** | Open Practice. Pick a drill or choose Free drive to clear it. |
+
+Practice offers a school bus, an approaching emergency vehicle, dense fog, a school zone and a no-turn-on-red sign. Choose **School bus** on a straight street with a clear curb. Slow on amber and stop before the bus on red. Wait until the red lights go out, then pass only when safe.
+
+Choose **Emergency** on a through street to summon an ambulance. Watch the mirrors and listen for the siren. Clear any intersection, pull over to the right and stay stopped until the ambulance passes. Select **Free drive** to end a drill. Ambulances can also appear in free drive after about 1.2 km of driving. The [lesson notes](docs/driving-rules.md#phase-2) explain the detection limits and penalty estimates.
 
 ## Run it
 

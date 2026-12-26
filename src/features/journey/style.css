@@ -268,3 +268,60 @@ button.j-pad { background: rgba(23, 41, 44, .55); }
 .j:not(.ride) .j-bar button { pointer-events: none; }
 /* in the back of a car: no stick, and the big pad skips */
 .j.cab .j-near, .j.cab .j-zone, .j.cab .j-pad.jump.idle { display: none; }
+
+/* Driving lessons */
+.j-limit { position: absolute; right: var(--r); top: var(--t); text-align: center; border-radius: 6px; padding: 6px 7px 4px; background: #fffdf7; color: #16272a; border: 2px solid; outline: 2px solid #fffdf7; box-shadow: 0 3px 12px #13262952; font: 800 10px/1 Commissioner, system-ui, sans-serif; letter-spacing: .04em; }
+.j-limit b { display: block; font-size: 29px; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.j-limit.over { color: var(--rust); }
+.j.touch .j-limit, .j.compact .j-limit { right: calc(var(--r) + 110px); }
+@media (max-height: 480px) { .j-limit { right: calc(var(--r) + 104px); } }
+.j-ticket { pointer-events: auto; box-sizing: border-box; width: min(440px, 94vw); max-height: 94dvh; padding: 0; border: 0; border-radius: 16px; background: #fffaf0; color: var(--ink); box-shadow: 0 24px 90px #08191966; font: inherit; overscroll-behavior: contain; }
+.j-ticket::backdrop { background: #10212699; backdrop-filter: blur(3px); }
+.j-ticket header, .j-ticket footer, .ticket-place { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.j-ticket header, .j-ticket small { font: 750 11px/1.35 Commissioner, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .1em; }
+.j-ticket header { padding: 16px 24px; color: #fffaf0; background: var(--rust); }
+.j-ticket header span:last-child { font-weight: 500; }
+.j-ticket section { padding: 21px 24px; }
+.j-ticket small { color: #566364; }
+.j-ticket h2 { font-size: clamp(24px, 5vw, 32px); line-height: 1.06; letter-spacing: -.035em; margin: 6px 0 13px; }
+.ticket-place { font-size: 15px; color: var(--rust); }
+.ticket-place span { white-space: nowrap; font-weight: 700; }
+.j-ticket p { line-height: 1.45; margin: 12px 0 17px; }
+.ticket-effect { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; background: #ede9db; padding: 13px 16px; border-radius: 10px; }
+.ticket-effect b { display: block; font-size: 1.35em; }
+.ticket-effect p { grid-column: 1 / -1; font-size: 13px; margin: 6px 0 0; }
+.j-ticket footer { border-top: 2px dashed #d6d0bd; padding: 18px 24px; }
+.j-ticket footer span { max-width: 17em; font-size: 12px; color: #536160; }
+.j-ticket button { flex: none; background: var(--ink); padding: 13px 16px; border-radius: 10px; font-weight: 700; color: white; }
+.j-ticket button:hover { background: var(--rust); }
+@media (max-height: 480px) {
+  .j-ticket { width: min(600px, 94vw); font-size: 14px; }
+  .j-ticket header, .j-ticket section, .j-ticket footer { padding: 8px 18px; }
+  .j-ticket h2 { font-size: 22px; margin: 3px 0; }
+  .j-ticket p { margin: 4px 0; }
+  .ticket-effect { padding: 6px 12px; }
+}
+
+.j-driver { position: absolute; right: calc(var(--r) + 86px); top: var(--t); pointer-events: auto; font: 650 13px/1.25 Commissioner, system-ui, sans-serif; max-width: 92vw; }
+.driver-bar, .driver-lessons, .driver-note { border-radius: 12px; padding: 4px; color: #fffaf0; background: #132a2eeb; box-shadow: 0 3px 13px #10212629; }
+.driver-bar { display: flex; gap: 2px; }
+.j-driver button { color: inherit; padding: 9px; font: inherit; border-radius: 9px; white-space: nowrap; }
+.j-driver button:hover { background: #ffffff26; }
+.j-driver button.active, .j-driver button[aria-pressed=true] { background: #ffcf70; color: #182522; }
+.driver-lessons:not([hidden]) { margin-top: 5px; display: grid; grid-template-columns: 1fr 1fr; }
+.j-driver .driver-note { margin-top: 5px; color: #fffaf0; background: #132a2eeb; max-width: 315px; white-space: normal; }
+.j-driver .driver-note.urgent { background: #963321; }
+.driver-note.urgent::before { content: '● '; color: #ffcc70; animation: driver-flash .8s steps(2) infinite; }
+@keyframes driver-flash { 50% { opacity: .25; } }
+@media (max-width: 760px), (max-height: 480px) {
+  .j-driver { top: auto; bottom: calc(var(--b, 12px) + 5px); right: 50%; transform: translateX(50%); font-size: 11px; display: flex; flex-direction: column-reverse; align-items: center; }
+  .j-driver[hidden] { display: none; }
+  .j-driver button { padding: 7px 5px; }
+  .driver-note, .driver-lessons { margin-bottom: 5px; }
+}
+
+@media (min-width: 761px) and (min-height: 481px) {
+  .j-driver.cockpit:not([hidden]) { top: auto; bottom: calc(var(--b, 16px) + 38px); right: var(--r); display: flex; flex-direction: column-reverse; align-items: flex-end; font-size: 12px; }
+  .j-driver.cockpit button { padding: 8px; }
+  .cockpit .driver-note, .cockpit .driver-lessons { margin-bottom: 6px; }
+}
