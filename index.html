@@ -56,8 +56,11 @@ window.noGame = function (graphics) {
   var oa = window.oa = function (what, name, facts) { if (what === 'track' && typeof name === 'string') post({ type: 'ride-sf:event', name: name, facts: facts || {} }); };
   oa.mirai = true; oa.flush = function () {};
   addEventListener('message', function (e) {
-    if (e.source !== parent || !ORIGINS.test(e.origin) || !e.data || e.data.type !== 'mirai:hello') return;
-    var first = !to; to = e.origin; parent.postMessage({ type: 'ride-sf:ready' }, to); if (first) { var l = waiting; waiting = []; l.forEach(post); }
+    if (e.source !== parent || !ORIGINS.test(e.origin) || !e.data) return;
+    if (e.data.type === 'mirai:hello') { var first = !to; to = e.origin; parent.postMessage({ type: 'ride-sf:ready' }, to); if (first) { var l = waiting; waiting = []; l.forEach(post); } return; }
+    // "End ride": the page is about to take the frame away. A page on another site (the game on vercel.app) no longer hears
+    // what the frame says as it goes, so the game says it now: what it says on pagehide (core/count.ts: ride_ended, or left:…), then goodbye.
+    if (e.data.type === 'mirai:end' && e.origin === to) { dispatchEvent(new Event('pagehide')); parent.postMessage({ type: 'ride-sf:bye' }, to); }
   });
 })();
 </script>

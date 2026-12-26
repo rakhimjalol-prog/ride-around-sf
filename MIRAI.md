@@ -11,11 +11,12 @@ This is a copy of [Ride Around SF](https://github.com/asadbekdev/ride-around-sf)
 - **`vercel.json`:** build, `noindex`, and which sites may put the game in a frame.
 
 ## Deploying (Vercel)
-Import this repository as a project of its own in the same Vercel team as the Mirai site; `vercel.json` holds the build settings. Node 22.x. Give it a domain (e.g. `play.miraitrafficschool.com`), then set `NEXT_PUBLIC_RIDE_SF_URL` to that address in the Mirai project. A build takes seconds and makes about 81 MB in ~855 files; a visit on a computer loads about 60 MB, on a phone much less.
+This copy is the `main` branch of rakhimjalol-prog/ride-around-sf, imported as the Vercel project `ride-around-sf` (only the app at the top of the repo, not `server/` or `pipeline/`) in the same team as the Mirai site; `vercel.json` holds the build settings. Node 22.x. A push to `main` deploys it to https://ride-around-sf.vercel.app, which is what `NEXT_PUBLIC_RIDE_SF_URL` holds in the Mirai project; renaming the Vercel project changes that address. The project's Firewall must not challenge visitors (Attack Mode, Bot Protection on Challenge): in the frame, Vercel's checkpoint stands where the game should be. A build takes seconds and makes about 81 MB in ~855 files; a visit on a computer loads about 60 MB, on a phone much less.
 
 ## The page and the game
 - Page to game: `{ type: 'mirai:hello' }`, posted to the game's origin until it answers.
 - Game to page: `{ type: 'ride-sf:ready' }`, then `{ type: 'ride-sf:event', name, facts }` for each event (names and facts: `docs/count.md`). Events from before the hello wait, 200 at most.
+- "End ride": the page posts `{ type: 'mirai:end' }`; the game says what it says on `pagehide` (`ride_ended`, or `left:…`) and answers `{ type: 'ride-sf:bye' }`, and only then does the page take the frame away. The game is on another site than the page (vercel.app), so what the frame says as it is removed never arrives.
 - The game answers only these origins: www and the bare domain of miraitrafficschool.com, the Mirai site's `dev` branch on Vercel (`miraitraffic-05-git-dev-rakhimjalol-9896s-projects.vercel.app`, open only to members of its Vercel team), and localhost. Keep that list in `index.html` and `frame-ancestors` in `vercel.json` the same.
 - The page decides with the visitor's analytics consent what is sent on to PostHog.
 
