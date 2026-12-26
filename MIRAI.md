@@ -1,0 +1,26 @@
+# Mirai Traffic School's copy
+
+This is a copy of [Ride Around SF](https://github.com/asadbekdev/ride-around-sf) by asadbekdev, played in a frame at https://www.miraitrafficschool.com/ride-around-sf. Everything below is what differs from the original; the rest is the original game.
+
+## What is changed
+- **Northern San Francisco only:** `src/core/area.ts` (the box), `tools/region.mjs` (the build ships only the 565 tiles inside it), `tools/area.mjs` (the check). The map, search, places, stories and the rider all stop at the box.
+- **`index.html`, the second script:** opened on its own (not on localhost), the game goes to the Mirai page; `?direct` stays, for trying a deployment. In the frame, the game's counter (`window.oa`, called by `src/core/count.ts`) hands every event to the page.
+- **`src/core/log.ts`:** the original's own ride record is off here (it posts to a server this copy does not have).
+- **Car lessons:** the hatchback carries Mirai decals (`src/features/cars/branding.ts`); the game checks the driver against speed limits and road rules and hands out training tickets (`src/features/journey/driving.ts`, `road-rules.ts`, `ticket.ts`, `src/core/lanes.ts`); Practice (K) has school bus, ambulance, fog, school zone and no-turn-on-red drills. Keys and drills: README, "Car lessons". Rules and sources: `docs/driving-rules.md`.
+- **Starts in the car:** `src/features/cars/index.ts` puts every ride in the hatchback when one comes down in the city (V switches to the scooter when stopped). `?vehicle=scooter` starts on the scooter; `?view=driver` starts in the driver's seat.
+- **`vercel.json`:** build, `noindex`, and which sites may put the game in a frame.
+
+## Deploying (Vercel)
+Import this repository as a project of its own in the same Vercel team as the Mirai site; `vercel.json` holds the build settings. Node 22.x. Give it a domain (e.g. `play.miraitrafficschool.com`), then set `NEXT_PUBLIC_RIDE_SF_URL` to that address in the Mirai project. A build takes seconds and makes about 81 MB in ~855 files; a visit on a computer loads about 60 MB, on a phone much less.
+
+## The page and the game
+- Page to game: `{ type: 'mirai:hello' }`, posted to the game's origin until it answers.
+- Game to page: `{ type: 'ride-sf:ready' }`, then `{ type: 'ride-sf:event', name, facts }` for each event (names and facts: `docs/count.md`). Events from before the hello wait, 200 at most.
+- The game answers only these origins: www and the bare domain of miraitrafficschool.com, the Mirai site's `dev` branch on Vercel (`miraitraffic-05-git-dev-rakhimjalol-9896s-projects.vercel.app`, open only to members of its Vercel team), and localhost. Keep that list in `index.html` and `frame-ancestors` in `vercel.json` the same.
+- The page decides with the visitor's analytics consent what is sent on to PostHog.
+
+## Taking in the original's updates
+`git fetch upstream && git merge upstream/main` (remote `upstream` is asadbekdev/ride-around-sf). Expect conflicts in the files above, most of all in the car lessons, which touch the original's car, traffic, ground, light and journey files. Afterwards: `npm run check`, `npx vite build`, and `node tools/area.mjs --dist`.
+
+## Licences
+Code: MIT (`LICENSE`). City data: ODbL, © OpenStreetMap contributors (`DATA-LICENSE.md`). Pictures, models and sounds keep their own licences, listed in `public/credits.json` and shown in the game under "Thanks to". Keep all three files and that list, and keep naming OpenStreetMap on the page.

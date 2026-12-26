@@ -43,6 +43,24 @@ window.noGame = function (graphics) {
   var l = ui.querySelectorAll('button'); l[0].onclick = function () { location.reload(); }; l[1].onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText('https://ridearoundsf.com/') : Promise.reject()).then(function () { l[1].textContent = 'Copied'; }, function () { l[1].textContent = 'ridearoundsf.com'; }); };
 };
 </script>
+<script>
+// Mirai Traffic School's copy (MIRAI.md): the game is played in a frame on www.miraitrafficschool.com/ride-around-sf.
+// Opened on its own (not on this computer), it goes to that page; ?direct stays, for trying a deployment.
+// In the frame, what the game counts (src/core/count.ts calls window.oa) goes to the page that holds it, once that page has said who it is;
+// the page decides with the visitor's analytics consent what is sent on. The counter above stays off here, and so does our own record (core/log.ts).
+(function () {
+  var PAGE = 'https://www.miraitrafficschool.com/ride-around-sf', ORIGINS = /^(https:\/\/(www\.)?miraitrafficschool\.com|https:\/\/miraitraffic-05-git-dev-rakhimjalol-9896s-projects\.vercel\.app|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
+  var framed; try { framed = window.top !== window; } catch (e) { framed = true; }
+  if (!framed) { if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !/[?&]direct\b/.test(location.search)) location.replace(PAGE); return; }
+  var to = null, waiting = [], post = function (m) { if (to) parent.postMessage(m, to); else if (waiting.length < 200) waiting.push(m); };
+  var oa = window.oa = function (what, name, facts) { if (what === 'track' && typeof name === 'string') post({ type: 'ride-sf:event', name: name, facts: facts || {} }); };
+  oa.mirai = true; oa.flush = function () {};
+  addEventListener('message', function (e) {
+    if (e.source !== parent || !ORIGINS.test(e.origin) || !e.data || e.data.type !== 'mirai:hello') return;
+    var first = !to; to = e.origin; parent.postMessage({ type: 'ride-sf:ready' }, to); if (first) { var l = waiting; waiting = []; l.forEach(post); }
+  });
+})();
+</script>
 <style>
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #a9bccb; -webkit-tap-highlight-color: transparent; }
 body { user-select: none; -webkit-user-select: none; font: 500 15px/1.4 system-ui, sans-serif; color: #fff; }

@@ -1,7 +1,7 @@
 /** The game's own record, kept on our own server (server/, docs/log.md): what Open Analytics gets, and what it cannot show: the way each ride took, how smooth every part of it was, what went wrong with all its details. Under the same conditions as the counter: index.html says whether anything is recorded at all. */
 import type { Ctx } from './types'; import { start } from './begin';
 type Facts = Record<string, unknown>;
-const W = window as any, on = typeof W.oa !== 'undefined', n = navigator as any, now = () => Math.round(performance.now()), MOST = 5000, NAME = 'ridearoundsf-visitor';
+const W = window as any, /* Mirai's copy hands the counter to its page (index.html) and has no server for this record */ on = typeof W.oa !== 'undefined' && !W.oa.mirai, n = navigator as any, now = () => Math.round(performance.now()), MOST = 5000, NAME = 'ridearoundsf-visitor';
 const id = on ? start()?.visit ?? crypto.randomUUID() : ''; let events: [number, string, Facts?][] = [], steps: (number | string)[][] = [], about: Facts | null = null, said = 0, who: string | undefined, nth: number | undefined;
 /** Somebody who comes back is known by a random number kept in the browser. */
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';

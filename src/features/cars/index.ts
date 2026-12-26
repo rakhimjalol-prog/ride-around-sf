@@ -68,9 +68,19 @@ export const feature: Feature & { guests: typeof guests } = {
     ctx.on('beforeRender', () => cockpit?.mirrors.draw(ctx));
     ctx.ride.hatch = KINDS[hatch];
     ctx.ride.cockpit = ctx.params.get('view') === 'driver';
-    if (ctx.params.get('vehicle') === 'car') ctx.on('ready', () => {
-      if (!ctx.ride.car) ctx.ride.switchVehicle();
-    });
+    // Mirai's copy (MIRAI.md): every ride begins in the hatchback; ?vehicle=scooter begins on the scooter. Tried when one
+    // comes down in the city and again when all is ready (the hatchback needs a clear street), but never once the rider
+    // has set off on the scooter: then that is the rider's choice.
+    if (ctx.params.get('vehicle') !== 'scooter') {
+      let from: { x: number; z: number } | null = null, done = false;
+      const drive = () => {
+        const r = ctx.ride; if (done || r.car) { done = true; return; }
+        from ??= { x: r.x, z: r.z }; if (Math.hypot(r.x - from.x, r.z - from.z) > 4) { done = true; return; }
+        if (r.switchVehicle()) done = true;
+      };
+      ctx.on('journey', (s: string) => { if (s === 'ride') drive(); });
+      ctx.on('ready', drive);
+    }
     ctx.wait(fleet.load(ctx)); for (const k in signals) signals[k]().then((m: any) => { light = m.light; }, () => {}); list.own = list.cars; (ctx as any).traffic = list; Object.assign(feature, { fleet, ground }); stops = new Stops(ctx.graph); flag = ctx.index.props.indexOf('bus_stop');
     const drive = Number(ctx.params.get('traffic') ?? tier(ctx).traffic); if (!drive) return;
     const height = (x: number, z: number) => { const t = ground.get(key(x, z)); return t ? t.data!.height(x, z) : ctx.world.height(x, z); }, rider = { x: 0, z: 0, yaw: 0, speed: 0, on: true, car: false }, at = { x: 0, z: 0 };
