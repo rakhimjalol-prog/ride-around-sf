@@ -32,6 +32,7 @@ export class Ride {
 
   switchVehicle() {
     if (!this.hatch || this.locked || this.ctx.foot?.on || this.ctx.foot?.act || Math.abs(this.speed) > .25) return false;
+    if (this.car && this.ctx.world?.late.has('rider')) return false; // no scooter yet: phones and tablets fetch it after the landing (core/handheld.ts)
     this.car = !this.car;
     this.parked = this.practiceFog = false; this.indicator = 0; this.lights = 'auto';
     if (this.car && !this.fits(this.x, this.z, this.y, this.yaw)) {
