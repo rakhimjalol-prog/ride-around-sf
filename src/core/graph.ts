@@ -2,6 +2,8 @@
 import { loadPacked } from './pack';
 export interface Edge { id: number; a: number; b: number; pts: Float32Array; at: Float32Array; len: number; name: string; cls: string; oneway: boolean; bridge: boolean; tunnel: boolean; bike: 0 | 1 | 2; rail: 0 | 1 | 2; ride: boolean; lanes: number; wl: number; wr: number; walk: number; sa: number; sb: number; ya: number; yb: number; /** Decks: heights at equal steps from a to b. */ ys?: Float32Array; /** Decks: height of the street SLAB metres beyond a and b, where one goes on; else NaN. */ slab?: [number, number] }
 export const SLAB = 4.2;
+/** A street a car may take: the classes traffic drives (features/cars RANK). Not freeways, bus lanes, alleys, closed streets, paths or cycleways. */
+export const drivable = (e: Edge) => e.ride && !e.tunnel && /^(trunk|primary|secondary|tertiary|residential|unclassified|living_street)$/.test(e.cls);
 export interface Spot { edge: Edge; s: number; side: number; dist: number; x: number; z: number; dx: number; dz: number }
 /** Valencia Street from 15th to 23rd: the bicycle lane runs along the kerb, behind a buffer with posts and the parked cars (pipeline/x_valencia.py, which also puts the street's line in the middle). */
 export const kerbside = (e: Edge) => e.name === 'Valencia Street' && e.bike === 2 && e.pts[1] > 380 && e.pts[e.pts.length - 1] < 1812 && Math.abs(e.wl - e.wr) < .35 && e.wl > 7;
