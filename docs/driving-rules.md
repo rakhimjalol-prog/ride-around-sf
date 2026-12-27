@@ -58,7 +58,7 @@ Sources include [California DMV scooter rules](https://www.dmv.ca.gov/portal/veh
 
 ## Applying the list to this game
 
-[Driving checks](../src/features/journey/driving.ts) run only while driving a car. A [training ticket](../src/features/journey/ticket.ts) pauses the simulation. It shows the incident, road when available, speed, relevant California Vehicle Code section and a possible DMV consequence.
+[Driving checks](../src/features/journey/driving.ts) run only while driving a car. A [training ticket](../src/features/journey/ticket.ts) pauses the simulation. It shows the incident, road when available, speed, relevant California Vehicle Code section and a possible DMV consequence. The first violation opens a ticket and a line at the bottom of the screen names it; every other violation in the next 3 seconds of driving goes on the same ticket, which then lists each one with its own road, speed and code, and adds up points and estimated totals. A violation is not ticketed again within 5 seconds of driving after its last ticket. Time on the ticket screen does not count, and a trip by map drops a ticket not yet shown.
 
 | Event | Simulation trigger | CVC |
 | --- | --- | --- |

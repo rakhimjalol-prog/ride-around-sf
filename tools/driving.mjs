@@ -81,6 +81,25 @@ try {
     check(100, 4);
     check(103, 4, control === 2 && !right ? 'red' : undefined);
   }
+  // tickets: what happens within a few seconds goes on one, and the same violation is not written again right away
+  {
+    const { Docket, TOGETHER, AGAIN } = await server.ssrLoadModule('/src/features/journey/ticket.ts');
+    const d = new Docket(), dt = 1 / 60, v = type => ({ type, road: 'Market Street', speed: 20, detail: '' });
+    const run = s => { let out; for (let t = 0; t < s - 1e-9; t += dt) { const k = d.step(dt); if (k) out = k; } return out; };
+    assert.equal(d.add(v('red')), true);
+    assert.equal(run(1), undefined);
+    assert.equal(d.add(v('speed')), true);
+    assert.equal(d.add(v('red')), false, 'the same violation twice on one ticket');
+    assert.equal(run(TOGETHER - 1 - dt), undefined, 'the ticket waits for the rest');
+    assert.deepEqual(run(2 * dt).map(e => e.type), ['red', 'speed'], 'one ticket for both');
+    assert.equal(d.add(v('red')), false, 'red again right after its ticket');
+    run(AGAIN - .5);
+    assert.equal(d.add(v('speed')), false, 'speeding again within the quiet time');
+    assert.equal(d.add(v('signal')), true, 'another violation is written');
+    assert.deepEqual(run(TOGETHER + dt).map(e => e.type), ['signal']);
+    assert.equal(d.add(v('red')), true, 'red again once the quiet time is over');
+    d.clear(); assert.equal(run(TOGETHER + dt), undefined, 'a trip by map drops what was noted');
+  }
   const { testRoadRules } = await import('./road-rules.mjs');
   await testRoadRules(server);
   console.log('Driving checks passed');

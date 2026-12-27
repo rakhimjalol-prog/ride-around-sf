@@ -4,13 +4,13 @@ import { bytes, json } from '../../core/net'; import type { Ctx, Feature } from 
 import { begin, carry, given } from '../guide/given';
 import { MPH } from '../../core/ride';
 import { Driving } from './driving';
-import { showTicket } from './ticket';
+import { Docket, TOGETHER, showTicket, title as named } from './ticket';
 import { Emergency } from './emergency';
 import { SchoolBus } from './school-bus';
 import { busModel } from './bus-model';
 import { driverPanel } from './driver-panel';
 let controls: ReturnType<typeof driverPanel>;
-const driving = new Driving();
+const driving = new Driving(), docket = new Docket();
 let sign: HTMLElement;
 type State = 'ticket' | 'title' | 'fly' | 'ride' | 'map' | 'pause' | 'photo' | 'turn'; interface Title { progress(p: number): void; leave(quick?: boolean): void; hush?: (() => void) | null; none?: boolean; pressed: number; ac: AudioContext | null; up: boolean; turned: ((up: boolean) => void) | null }
 const W = window as any, asked = new URLSearchParams(location.search), plain = asked.has('shot') || asked.has('at') || asked.has('ll'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,7 +42,7 @@ const smooth = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * 
 function gaze() { flight = null; after = 0; ctx.cameraman = dt => { if (still()) return; after += Math.min(dt, .05); climb(LENGTH + after); hear(LENGTH + after, dt); const e = eyes(ctx), k = smooth((after - 1.5) / 1.9); if (after >= 3.4) { lens(0); ride(); return; } setPose(ctx, { ...e, yaw: VIEW.yaw + (near(e.yaw, VIEW.yaw) - VIEW.yaw) * k, pitch: VIEW.pitch + (e.pitch - VIEW.pitch) * k }); lens((1 + .06 * Math.min(1, after / 1.5)) * (1 - k)); }; }
 const ride = () => { setTimeout(tell, 500); ctx.cameraman = null;  after = 0; focus = null; flight = null; (ctx as any).hurry = false; rode = true; if (!settings.day && clock >= 0) clock = -1; ctx.ride.locked = false; go('ride'); hud.size(); if (W.scoot?.ready) air.stop(3); else ctx.on('ready', () => setTimeout(() => air.stop(3), 3000)); /* the wind stays until the city can be heard */ };
 /** Puts the rider down; once more when the real ground has come. */
-function put(p: Stand, look?: number) { place = p; ctx.ride.put(p.x, p.z, p.yaw); ctx.ride.lean = ctx.ride.pitch = 0; eye().tilt = -.12; eye().yaw = look === undefined ? 0 : Math.max(-1.25, Math.min(1.25, near(look, p.yaw) - p.yaw)); grounded = false; }
+function put(p: Stand, look?: number) { place = p; docket.clear(); hud?.said('ticket'); ctx.ride.put(p.x, p.z, p.yaw); ctx.ride.lean = ctx.ride.pitch = 0; eye().tilt = -.12; eye().yaw = look === undefined ? 0 : Math.max(-1.25, Math.min(1.25, near(look, p.yaw) - p.yaw)); grounded = false; }
 /** The streets around the landing place stand, and are on the graphics card (world.ts lets nothing stand before). Whatever else is still being made, cars at the other end of the street say, nobody waits for. */
 function ready() { const c = ctx as any, ok = c.here && ctx.world.settled(place.x, place.z, 300); if (ok && !grounded) { const y = eye().yaw; place = settle(ctx, place); ctx.ride.put(place.x, place.z, place.yaw); eye().yaw = y; grounded = true; } c.hurry = !ok && !!flight && !rode; return ok && grounded; }
 /** The last part of every flight: down along the street, from behind. */
@@ -170,11 +170,14 @@ export const feature: Feature & Record<string, any> = {
   },
   step(dt, c) {
     if (state !== 'ride' || c.paused || c.cameraman) return;
+    // what happens within a few seconds goes on one ticket (ticket.ts Docket); meanwhile a line says what was noted
     const event = driving.step(dt, c);
-    if (!event) return;
-    hud.hush();
+    if (event && docket.add(event)) hud.say(`Training ticket · ${docket.noted.map(e => named(e.type)).join(' · ')}`, TOGETHER + 1, 'ticket');
+    const list = docket.step(dt);
+    if (!list) return;
+    hud.hush(); hud.said('ticket');
     go('ticket');
-    showTicket(root, event, () => { ctx.input.keys.clear(); go('ride'); });
+    showTicket(root, list, () => { ctx.input.keys.clear(); go('ride'); });
   },
   frame(dt) {
     const limit = ctx.ride.car && driving.limit;
