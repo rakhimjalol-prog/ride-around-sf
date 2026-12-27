@@ -1,10 +1,10 @@
 /** Shows the way along a route drawn at https://ridearoundsf.com/routes/: a band of light on the street, the line on the dial and on the big map, the next turn at the upper edge, the arrow on the scooter's display. Without a route in the address it does nothing at all. See docs/guide.md. */
-import type { Ctx, Feature } from '../../core/types'; import { count } from '../../core/count'; import { metric } from '../../core/settings'; import { feature as journey } from '../journey/index'; import { INK } from '../journey/carto'; import { el, facing } from '../journey/hud'; import { given } from './given'; import { Line } from './line'; import { at, nearest, type Way } from './way'; import './style.css';
+import type { Ctx, Feature } from '../../core/types'; import { count } from '../../core/count'; import { metric } from '../../core/settings'; import { feature as journey } from '../journey/index'; import { INK } from '../journey/carto'; import { el, facing } from '../journey/hud'; import { given } from './given'; import { Line } from './line'; import { at, nearest, type Way } from './way'; import './style.css'; import { list, t } from '../../core/lang';
 /** Metres beside the line at which one has left it, and at which one is back. */ const LEFT = 38, BACK = 24, /** This near to the end one is there. */ END = 13, TAU = Math.PI * 2, DRAW = 'https://ridearoundsf.com/routes/', LIME = '#a5d61a';
 const one = (v: number) => v < 9.95 ? v.toFixed(1) : String(Math.round(v));
 /** How far, as one says it to somebody riding. */
 const far = (m: number) => { if (metric()) return m < 950 ? `${m < 100 ? Math.max(10, Math.round(m / 10) * 10) : Math.round(m / 50) * 50} m` : `${one(m / 1000)} km`; const f = m * 3.28084; return f < 950 ? `${f < 200 ? Math.max(20, Math.round(f / 20) * 20) : Math.round(f / 50) * 50} ft` : `${one(m / 1609.344)} mi`; }, long = (m: number) => metric() ? `${one(m / 1000)} km` : `${one(m / 1609.344)} mi`;
-const said = (a: number) => { const b = Math.abs(a) * 180 / Math.PI, s = a < 0 ? 'left' : 'right'; return b < 18 ? 'Straight on' : b < 50 ? `Keep ${s}` : b < 125 ? `Turn ${s}` : b < 152 ? `Sharp ${s}` : 'Turn around'; };
+const said = (a: number) => { const b = Math.abs(a) * 180 / Math.PI, left = a < 0; return b < 18 ? t('Straight on') : b < 50 ? left ? t('Keep left') : t('Keep right') : b < 125 ? left ? t('Turn left') : t('Turn right') : b < 152 ? left ? t('Sharp left') : t('Sharp right') : t('Turn around'); };
 /** An arrow that turns the way the street does. */
 function arrow(a: number) {
   if (Math.abs(a) > 2.6) return `<path${a > 0 ? ' transform="scale(-1 1)"' : ''} d="M7 12V-3a6 6 0 0 0-12 0V7M-9.5 2.5-5 7.5-.5 2.5"/>`; if (Math.abs(a) < .05) return '<path d="M0 12V-11M-5.5-5.5 0-11 5.5-5.5"/>';
@@ -40,19 +40,19 @@ export class Guide {
   private put(sign: string, near: string, head: string) { const k = sign + head; if (k !== this.was) { this.was = k; this.sign.innerHTML = `<svg viewBox="-14 -14 28 28" aria-hidden="true">${sign}</svg>`; this.head.textContent = head; } if (this.near.textContent !== near) this.near.textContent = near; if (!this.seen) { this.seen = true; requestAnimationFrame(() => this.box.classList.add('on')); } }
   private tell() {
     if (this.done) return; const { w, d } = this, r = this.ctx.ride;
-    if (this.lost) { const p = at(w, d), a = Math.round((Math.atan2(p.x - r.x, r.z - p.z) - facing(this.ctx)) / TAU * 24) / 24 * 360; this.put('<path d="M0 12V-11M-5.5-5.5 0-11 5.5-5.5"/>', far(this.off), 'back to your route'); this.sign.style.transform = `rotate(${a}deg)`; return; } this.sign.style.transform = '';
-    const t = w.turns.find(t => t.d > d - 3); if (!t) { this.put(FLAG, far(w.len - d), 'to the end'); return; } const m = t.d - d; this.put(arrow(t.angle), m < 14 ? 'Now' : far(m), t.name && t.name !== 'Path' ? t.name.replace(/\.+$/, '') : `${said(t.angle)}${t.name ? ', path' : ''}`);
+    if (this.lost) { const p = at(w, d), a = Math.round((Math.atan2(p.x - r.x, r.z - p.z) - facing(this.ctx)) / TAU * 24) / 24 * 360; this.put('<path d="M0 12V-11M-5.5-5.5 0-11 5.5-5.5"/>', far(this.off), t('back to your route')); this.sign.style.transform = `rotate(${a}deg)`; return; } this.sign.style.transform = '';
+    const turn = w.turns.find(q => q.d > d - 3); if (!turn) { this.put(FLAG, far(w.len - d), t('to the end')); return; } const m = turn.d - d; this.put(arrow(turn.angle), m < 14 ? t('Now') : far(m), turn.name && turn.name !== 'Path' ? turn.name.replace(/\.+$/, '') : list([said(turn.angle), !!turn.name && t('path|a footpath')]));
   }
   private arrive() {
     const s = this.ctx.time - this.began, m = Math.floor(s / 60), whole = Math.max(0, this.ridden); this.done = true; this.fresh(); this.ctx.goal = null; count('route:finished', { miles: Math.round(whole / 160.9344) / 10, minutes: Math.round(s / 6) / 10 }); this.sign.style.transform = ''; this.box.classList.add('done');
-    this.put(FLAG, 'You made it', `${whole < 160 ? far(whole) : long(whole)} in ${m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h` : m ? `${m} min` : `${Math.round(s)} s`}. `); const a = el('a', '', 'Draw another'); a.setAttribute('href', DRAW); a.onclick = () => count('route:another'); this.head.append(a); setTimeout(() => this.stop(), 30000);
+    const [x, y] = t('{far} in {time}. {another}', { far: whole < 160 ? far(whole) : long(whole), time: m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h` : m ? `${m} min` : `${Math.round(s)} s` }).split('{another}'); this.put(FLAG, t('You made it'), x); const a = el('a', '', t('Draw another')); a.setAttribute('href', DRAW); a.onclick = () => count('route:another'); this.head.append(a, y ?? ''); setTimeout(() => this.stop(), 30000);
   }
   /** Ends it. The address forgets the route, so that opening the page anew is the ordinary game. */
   stop() { if (this.gone) return; this.gone = 1; this.done = true; this.fresh(); this.ctx.goal = null; this.box.classList.remove('on'); this.root.classList.remove('guided'); offer(false); setTimeout(() => this.box.remove(), 600); this.line.dispose(); history.replaceState(null, '', location.pathname + location.search); this.ctx.guide = undefined; }
 }
 let begun = false;
 /** A line on the big map while one follows a route: the way out of it. */
-const out = el('p'); function offer(on: boolean) { if (!on) { out.remove(); return; } const b = el('button', '', 'end the route'); b.onclick = () => { count('route:ended'); feature.guide?.stop(); journey.hideMap(); }; out.replaceChildren('Or ', b, ' you are on.'); journey.map.more.append(out); }
+const out = el('p'); function offer(on: boolean) { if (!on) { out.remove(); return; } const b = el('button', '', t('end the route')); b.onclick = () => { count('route:ended'); feature.guide?.stop(); journey.hideMap(); }; const [x, y] = t('Or {end} you are on.').split('{end}'); out.replaceChildren(x, b, y ?? ''); journey.map.more.append(out); }
 /** Once the dial and the map are there: the features begin in no fixed order. */
 function begin(ctx: Ctx) { const on = !!given && ctx.params.get('ui') !== '0' && !ctx.params.has('eye'); if (on) { ctx.guide = feature.guide = new Guide(ctx, given!); offer(true); } }
 let ctx: Ctx;

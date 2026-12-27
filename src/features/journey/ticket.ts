@@ -1,39 +1,40 @@
 import type { Incident, Violation } from './driving';
+import { sentences, t, tn } from '../../core/lang';
 
 // Ordinary noncommercial convictions. A collision is a responsibility review,
 // not a conviction. See the CA DMV's NOTS guidance and the 2026 court schedule.
 const rules: Record<Violation, [string, string]> = {
-  speed: ['Speeding', 'CVC §22350'],
-  red: ['Red light violation', 'CVC §21453(a)'],
-  stop: ['Failure to stop', 'CVC §22450(a)'],
-  wrong: ['Wrong-way driving', 'CVC §21657'],
-  yield: ['Failure to yield to a pedestrian', 'CVC §21950(a)'],
-  collision: ['Collision review', 'CVC §12810'],
-  signal: ['Missing or late signal', 'CVC §§22107–22108'],
-  lane: ['Unsafe lane change', 'CVC §22107'],
-  uturn: ['U-turn review', 'CVC §22102'],
-  turnRed: ['Prohibited turn on red', 'CVC §21453(b)'],
-  priority: ['Failure to yield at a junction', 'CVC §21800'],
-  following: ['Following too closely', 'CVC §21703'],
-  gridlock: ['Blocking an intersection', 'CVC §22526(a)'],
-  walk: ['Driving on the sidewalk', 'CVC §21663'],
-  bike: ['Driving in a bike lane', 'CVC §21209(a)'],
-  passing: ['Unsafe bicycle pass', 'CVC §21760(c)'],
-  solid: ['Crossing double yellow lines', 'CVC §21460'],
-  reverse: ['Unsafe backing', 'CVC §22106'],
-  transit: ['Transit-only lane', 'CVC §21655.1(a)'],
-  restricted: ['Restricted street', 'CVC §21461(a)'],
-  emergency: ['Failure to yield to responders', 'CVC §21806'],
-  schoolBus: ['Passing a stopped school bus', 'CVC §22454(a)'],
-  school: ['School zone speeding', 'CVC §22350'],
-  passengers: ['Unsafe pass at a transit stop', 'CVC §21756'],
-  curb: ['Restricted curb parking', 'CVC §21458'],
-  crosswalk: ['Parking near a crosswalk', 'CVC §22500(n)'],
-  hill: ['Hill parking', 'SF Transportation Code §7.2.35'],
-  dark: ['Headlights required', 'CVC §24400(b)'],
-  fog: ['Unsafe speed in fog', 'CVC §22350'],
-  reckless: ['Reckless driving review', 'CVC §23103'],
-  leave: ['Crash response review', 'CVC §§20001–2'],
+  speed: [t('Speeding'), 'CVC §22350'],
+  red: [t('Red light violation'), 'CVC §21453(a)'],
+  stop: [t('Failure to stop'), 'CVC §22450(a)'],
+  wrong: [t('Wrong-way driving'), 'CVC §21657'],
+  yield: [t('Failure to yield to a pedestrian'), 'CVC §21950(a)'],
+  collision: [t('Collision review'), 'CVC §12810'],
+  signal: [t('Missing or late signal'), 'CVC §§22107–22108'],
+  lane: [t('Unsafe lane change'), 'CVC §22107'],
+  uturn: [t('U-turn review'), 'CVC §22102'],
+  turnRed: [t('Prohibited turn on red'), 'CVC §21453(b)'],
+  priority: [t('Failure to yield at a junction'), 'CVC §21800'],
+  following: [t('Following too closely'), 'CVC §21703'],
+  gridlock: [t('Blocking an intersection'), 'CVC §22526(a)'],
+  walk: [t('Driving on the sidewalk'), 'CVC §21663'],
+  bike: [t('Driving in a bike lane'), 'CVC §21209(a)'],
+  passing: [t('Unsafe bicycle pass'), 'CVC §21760(c)'],
+  solid: [t('Crossing double yellow lines'), 'CVC §21460'],
+  reverse: [t('Unsafe backing'), 'CVC §22106'],
+  transit: [t('Transit-only lane'), 'CVC §21655.1(a)'],
+  restricted: [t('Restricted street'), 'CVC §21461(a)'],
+  emergency: [t('Failure to yield to responders'), 'CVC §21806'],
+  schoolBus: [t('Passing a stopped school bus'), 'CVC §22454(a)'],
+  school: [t('School zone speeding'), 'CVC §22350'],
+  passengers: [t('Unsafe pass at a transit stop'), 'CVC §21756'],
+  curb: [t('Restricted curb parking'), 'CVC §21458'],
+  crosswalk: [t('Parking near a crosswalk'), 'CVC §22500(n)'],
+  hill: [t('Hill parking'), 'SF Transportation Code §7.2.35'],
+  dark: [t('Headlights required'), 'CVC §24400(b)'],
+  fog: [t('Unsafe speed in fog'), 'CVC §22350'],
+  reckless: [t('Reckless driving review'), 'CVC §23103'],
+  leave: [t('Crash response review'), 'CVC §§20001–2'],
 };
 
 // 2026 California Uniform Bail and Penalty Schedules, ordinary infractions.
@@ -97,33 +98,33 @@ export function showTicket(root: HTMLElement, list: Incident[], resume: () => vo
   const known = totals.reduce<number>((s, t) => s + (t ?? 0), 0), varies = totals.includes(null);
   const isParking = (e: Incident) => points(e.type) === 0 && e.type !== 'gridlock';
   const parking = list.every(isParking), mixed = !parking && list.some(isParking);
-  const consequence = !one ? `Each violation is a separate charge.${crash ? ' DMV may assign a point for the collision if you were responsible.' : ''} ${parking ? 'Parking and stopping citations can carry fines without DMV points.' : 'Points are possible upon conviction. Court estimates include fees and assessments.'}`
-    : crash ? 'DMV may assign a point if you were responsible. Any fine depends on the offense.'
-    : count === 2 ? 'Two points are possible upon conviction. Charges and penalties depend on the facts.'
-    : count === 0 ? 'A parking or stopping citation can carry a fine without DMV points.'
-    : 'A point is possible upon conviction. Court estimates include fees and assessments.';
+  const consequence = !one ? sentences(t('Each violation is a separate charge.'), crash && t('DMV may assign a point for the collision if you were responsible.'), parking ? t('Parking and stopping citations can carry fines without DMV points.') : t('Points are possible upon conviction. Court estimates include fees and assessments.'))
+    : crash ? t('DMV may assign a point if you were responsible. Any fine depends on the offense.')
+    : count === 2 ? t('Two points are possible upon conviction. Charges and penalties depend on the facts.')
+    : count === 0 ? t('A parking or stopping citation can carry a fine without DMV points.')
+    : t('A point is possible upon conviction. Court estimates include fees and assessments.');
   const dialog = document.createElement('dialog');
   dialog.className = 'j-ticket';
   dialog.setAttribute('aria-labelledby', 'ticket-heading');
   dialog.setAttribute('aria-describedby', 'ticket-detail ticket-effect');
   dialog.innerHTML = `
-    <header><span>Training ticket</span><span>Driving paused</span></header>
+    <header><span>${t('Training ticket')}</span><span>${t('Driving paused')}</span></header>
     <section>
-      <small>San Francisco &nbsp; / &nbsp; ${one ? rules[event.type][1] : `${list.length} violations`}</small>
-      <h2 id="ticket-heading">${one ? rules[event.type][0] : `${list.length} violations on one ticket`}</h2>
+      <small>San Francisco &nbsp; / &nbsp; ${one ? rules[event.type][1] : tn(list.length, '{n} violation', '{n} violations')}</small>
+      <h2 id="ticket-heading">${one ? rules[event.type][0] : tn(list.length, '{n} violation on one ticket', '{n} violations on one ticket')}</h2>
       <div data-detail></div>
       <div class="ticket-effect" id="ticket-effect">
-        <div><small>Possible DMV points</small><b>${count} ${count === 1 ? 'point' : 'points'}</b></div>
-        <div><small>${parking ? 'Est. SF fine' : 'Est. court total'}${one ? '' : 's'}</small><b>${varies ? known ? `$${known} + varies` : 'Varies' : '$' + known}</b></div>
+        <div><small>${t('Possible DMV points')}</small><b>${tn(count, '{n} point', '{n} points')}</b></div>
+        <div><small>${parking ? one ? t('Est. SF fine') : t('Est. SF fines') : one ? t('Est. court total') : t('Est. court totals')}</small><b>${varies ? known ? t('{amount} + varies', { amount: '$' + known }) : t('Varies') : '$' + known}</b></div>
         <p>${consequence}</p>
       </div>
     </section>
     <footer>
-      <span>${parking ? '2026 San Francisco schedule' : mixed ? '2026 California and San Francisco schedules' : '2026 California schedule'}. Actual penalties may vary.</span>
-      <button type="button" autofocus>Resume driving</button>
+      <span>${parking ? t('2026 San Francisco schedule. Actual penalties may vary.') : mixed ? t('2026 California and San Francisco schedules. Actual penalties may vary.') : t('2026 California schedule. Actual penalties may vary.')}</span>
+      <button type="button" autofocus>${t('Resume driving')}</button>
     </footer>`;
   const text = (tag: string, s: string) => { const e = document.createElement(tag); e.textContent = s; return e; };
-  const place = (e: Incident) => { const d = document.createElement('div'); d.className = 'ticket-place'; d.append(text('strong', e.road || 'San Francisco'), text('span', `${Math.round(e.speed)} mph${e.type === 'collision' ? ' at impact' : ''}`)); return d; };
+  const place = (e: Incident) => { const d = document.createElement('div'); d.className = 'ticket-place'; d.append(text('strong', e.road || 'San Francisco'), text('span', e.type === 'collision' ? t('{speed} mph at impact', { speed: Math.round(e.speed) }) : `${Math.round(e.speed)} mph`)); return d; };
   const body = dialog.querySelector('[data-detail]')!;
   if (one) { const p = text('p', event.detail); p.id = 'ticket-detail'; body.replaceWith(place(event), p); }
   else { const l = document.createElement('ol'); l.className = 'ticket-list'; l.id = 'ticket-detail'; for (const e of list) { const li = document.createElement('li'); li.append(text('small', rules[e.type][1]), text('h3', rules[e.type][0]), place(e), text('p', e.detail)); l.append(li); } body.replaceWith(l); }

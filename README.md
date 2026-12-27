@@ -36,6 +36,10 @@ Practice offers a school bus, an approaching emergency vehicle, dense fog, a sch
 
 Choose **Emergency** on a through street to summon an ambulance. Watch the mirrors and listen for the siren. Clear any intersection, pull over to the right and stay stopped until the ambulance passes. Select **Free drive** to end a drill. Ambulances can also appear in free drive after about 1.2 km of driving. The [lesson notes](docs/driving-rules.md#phase-2) explain the detection limits and penalty estimates.
 
+## Languages
+
+Add `?lang=es`, `?lang=ru`, `?lang=ja` or `?lang=zh` (Simplified Chinese) to the address to play in Spanish, Russian, Japanese or Chinese. Everything the game says changes, the stories too; street names stay as on the signs. To translate something new, wrap the English in `t('…')` ([src/core/lang.ts](src/core/lang.ts)), add it to each [src/lang](src/lang) dictionary, and run `node tools/lang.mjs`.
+
 ## Run it
 
     npm install

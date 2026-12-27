@@ -9,6 +9,7 @@ import { Emergency } from './emergency';
 import { SchoolBus } from './school-bus';
 import { busModel } from './bus-model';
 import { driverPanel } from './driver-panel';
+import { t, keepLang } from '../../core/lang';
 let controls: ReturnType<typeof driverPanel>;
 const driving = new Driving(), docket = new Docket();
 let sign: HTMLElement;
@@ -83,7 +84,7 @@ const FAR = [2.7, 2.15, 1.65, 1.2, .8, .42], NEAR = FAR.slice(1);
 /** Flies to a place on the map and stands the rider there, on a scooter, also when one has come on foot. */
 let told: Pick | null = null;
 /** After a search: which way the thing is that one was looking for. */
-function tell() { const p = told; told = null; if (!p || p.kind !== 'address' && p.kind !== 'shop' && p.kind !== 'firm' && p.kind !== 'spot') return; const r = ctx.ride, d = Math.hypot(p.x - r.x, p.z - r.z), t = p.face ?? p, a = near(Math.atan2(t.x - r.x, r.z - t.z), r.yaw) - r.yaw, side = d > 160 ? 'not far from here' : Math.abs(a) < .35 ? 'straight ahead' : a > 0 ? 'on your right' : 'on your left'; hud.say(`${p.title}, ${side}`, 7, 'found'); }
+function tell() { const p = told; told = null; if (!p || p.kind !== 'address' && p.kind !== 'shop' && p.kind !== 'firm' && p.kind !== 'spot') return; const r = ctx.ride, d = Math.hypot(p.x - r.x, p.z - r.z), to = p.face ?? p, a = near(Math.atan2(to.x - r.x, r.z - to.z), r.yaw) - r.yaw, name = p.title; hud.say(d > 160 ? t('{name}, not far from here', { name }) : Math.abs(a) < .35 ? t('{name}, straight ahead', { name }) : a > 0 ? t('{name}, on your right', { name }) : t('{name}, on your left', { name }), 7, 'found'); }
 function travel(p: Pick) {
   if (!inArea(p.x, p.z, 1)) return;
   if (ctx.cab && (ctx.cab.inside || app)) { const a = app; ctx.emit('picked', p); hideMap(); ctx.cab.chosen(p, a); return; }
@@ -99,24 +100,24 @@ function hideMap() { if (state !== 'map') return; app = ''; if (draw) { ctx.rend
 /** E: off the scooter, or onto the one beside you. */
 function vehicle() {
   if (state !== 'ride' || ctx.cab?.inside) return;
-  if (!ctx.ride.switchVehicle()) { hud.say('Stop on a clear street while riding to switch vehicles', 3); return; }
+  if (!ctx.ride.switchVehicle()) { hud.say(t('Stop on a clear street while riding to switch vehicles'), 3); return; }
   hud.used(ctx.ride.car ? 'vehicle' : 'scooter');
-  hud.say(ctx.ride.car ? 'Hatchback · V to switch back when stopped' : 'Scooter · E to walk', 3);
+  hud.say(ctx.ride.car ? `${t('Hatchback')} · ${t('V to switch back when stopped')}` : `${t('Scooter')} · ${t('E to walk')}`, 3);
 }
 function scooter() {
-  if (ctx.ride.car) { hud.say('Stop and press V to switch to the scooter first', 3); return; }
-  const f = ctx.foot; if (state !== 'ride' || !f || ctx.cab?.use()) return; if (f.on) { if (!f.mount() && f.mix > .9 && !f.near) hud.say('No scooter in reach. The green dots on the map are scooters', 5, 'reach'); return; } if (!f.act && !f.leave()) hud.say('No room to get off here', 3);
+  if (ctx.ride.car) { hud.say(t('Stop and press V to switch to the scooter first'), 3); return; }
+  const f = ctx.foot; if (state !== 'ride' || !f || ctx.cab?.use()) return; if (f.on) { if (!f.mount() && f.mix > .9 && !f.near) hud.say(t('No scooter in reach. The green dots on the map are scooters'), 5, 'reach'); return; } if (!f.act && !f.leave()) hud.say(t('No room to get off here'), 3);
 }
 /** R: back to where one can stand or ride. */
 function road() { if (state !== 'ride' || ctx.cab?.inside) return; const f = ctx.foot as any; if (f?.on) { f.rescue?.(); hud.used('kerb'); } else { ctx.ride.rescue(); hud.used('road'); } }
 /** The mouse is caught by a click into the picture and looks around (core/input.ts). The browser gives it back at the first Escape, the next one pauses. */
-let caught = false, freed = -1e9, /** The mouse has been caught before in this visit. */ knows = false; const loose = () => { if (quiet || state !== 'ride' || touch.on || ctx.phone?.up) return; hud.say('Click to look around, Esc to pause', 6, 'mouse'); };
+let caught = false, freed = -1e9, /** The mouse has been caught before in this visit. */ knows = false; const loose = () => { if (quiet || state !== 'ride' || touch.on || ctx.phone?.up) return; hud.say(t('Click to look around, Esc to pause'), 6, 'mouse'); };
 function mouse(on: boolean) { caught = on; if (on) { knows = true; hud.said('mouse'); return; } freed = performance.now(); setTimeout(() => { if (!caught && !document.hidden) loose(); }, 80); }
 /** Stepping off or on, whoever asked for it. */
 /** Through the rider's own eyes: the speed stands on the handlebar. */ let looksOut = false;
 let walks = false; function change(on: boolean) {
   walks = on; root.classList.toggle('foot', on); touch.release(); touch.show(on, false); if (!on) { hud.said('foot'); return; } hud.used('off');
-  if (!(keep.used ?? []).includes('foot')) { (keep.used ??= []).push('foot'); save(); hud.say(touch.on ? 'Tilt the stick far to run. Your scooter waits here, and any green one will take you' : 'Your scooter waits here, and any green one will take you', 9, 'foot'); }
+  if (!(keep.used ?? []).includes('foot')) { (keep.used ??= []).push('foot'); save(); hud.say(touch.on ? t('Tilt the stick far to run. Your scooter waits here, and any green one will take you') : t('Your scooter waits here, and any green one will take you'), 9, 'foot'); }
 }
 /** The dial: police lights while the training ticket has violations on it (ticket.ts Docket), the map otherwise. */
 const lights = () => hud.police(docket.noted.map(e => named(e.type)));
@@ -152,16 +153,16 @@ function keys() {
 export const feature: Feature & Record<string, any> = {
   name: 'journey', async init(c) {
     ctx = c; (c as any).tour = TOUR; root = el('div', 'j'); ctx.ui.append(root); quiet = c.params.has('eye') || c.params.get('ui') === '0'; carto = new Carto(c); finds = new Finds(); touch = new Touch(c); const get = () => scooters; hud = new Hud(c, carto, finds, get); map = new BigMap(c, carto, finds, get, () => places, travel, hideMap, new Search(c, carto, () => places)); const top = (x: number, z: number) => (roofs ??= new Roofs(ctx)).at(x, z); photo = new Photo(c, unsnap, top);
-    const quality = (q: string) => { keepSet('quality', q as '' | 'low' | 'mid' | 'high'); if (q) asked.set('q', q); else asked.delete('q'); if ((c as any).governor.pick(q || null)) return; const r = c.ride, h = (c as any).hour, u = new URLSearchParams(); u.set('q', q); u.set('at', [r.x.toFixed(1), r.z.toFixed(1), (r.yaw * 180 / Math.PI).toFixed(0)].join()); if (h !== undefined) u.set('hour', h.toFixed(2)); for (const k of ['only', 'skip', 'webgl']) if (asked.has(k)) u.set(k, asked.get(k)!); location.search = u.toString(); };
+    const quality = (q: string) => { keepSet('quality', q as '' | 'low' | 'mid' | 'high'); if (q) asked.set('q', q); else asked.delete('q'); if ((c as any).governor.pick(q || null)) return; const r = c.ride, h = (c as any).hour, u = new URLSearchParams(); u.set('q', q); u.set('at', [r.x.toFixed(1), r.z.toFixed(1), (r.yaw * 180 / Math.PI).toFixed(0)].join()); if (h !== undefined) u.set('hour', h.toFixed(2)); for (const k of ['only', 'skip', 'webgl']) if (asked.has(k)) u.set(k, asked.get(k)!); location.search = keepLang(u).toString(); };
     board = new Board(c, { quality, day: { get: () => clock >= 0, set: on => { clock = on ? secondAt((c as any).hour ?? 16.5) : -1; keepSet('day', on); } }, get stories() { return finds.all.length; }, thumbs: () => pause.help(), touch: () => touch.on, leave: () => pause.back() }); c.on('set', (n: string) => { root.classList.toggle('bare', !settings.hud); if (n === 'units' || n === 'keys' || n === 'hints' || n === 'stories') hud.renew(); }); root.classList.toggle('bare', !settings.hud);
-    pause = new Pause(c, finds, board, { resume, map: () => { pause.hide(); state = 'ride'; showMap(); }, record: () => { resume(); ctx.trail?.toggle(); }, rides: () => { resume(); ctx.trail?.show(); }, photo: snap, camera: step, road: () => { resume(); road(); }, again: () => { try { sessionStorage.setItem('ridearoundsf-tour', '1'); } catch { /* then the short one */ } location.href = location.pathname + (asked.has('q') ? '?q=' + asked.get('q') : ''); } });
+    pause = new Pause(c, finds, board, { resume, map: () => { pause.hide(); state = 'ride'; showMap(); }, record: () => { resume(); ctx.trail?.toggle(); }, rides: () => { resume(); ctx.trail?.show(); }, photo: snap, camera: step, road: () => { resume(); road(); }, again: () => { try { sessionStorage.setItem('ridearoundsf-tour', '1'); } catch { /* then the short one */ } const s = keepLang(new URLSearchParams(asked.has('q') ? { q: asked.get('q')! } : {})).toString(); location.href = location.pathname + (s ? '?' + s : ''); } });
     sign = el('div', 'j-limit', 'SPEED<br>LIMIT<b></b><span></span>');
     sign.hidden = true; hud.root.append(sign);
     c.emergency = new Emergency(c);
     c.schoolBus = new SchoolBus(c,busModel(c.scene));
     controls = driverPanel(ctx,driving,hud.root);
     fog = el('div', 'j-fog'); root.append(hud.root, touch.root, photo.root, map.root, pause.root, board.rate, fog); touch.change = () => { root.classList.toggle('touch', touch.on); setTimeout(() => hud.size(), 60); }; touch.looking = () => state === 'ride'; root.classList.toggle('touch', touch.on); hud.dial.onclick = () => { if (performance.now() - tapped > 700) answered(docket.on ? ticket : () => showMap()); }; /* a finger acts as it lands: with a thumb on Go, iOS makes no click of a second finger's tap */ hud.dial.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || !docket.on || state !== 'ride') return; e.preventDefault(); tapped = performance.now(); ticket(); }); hud.size();
-    for (const [n, d, f] of [['Step back or in', '<path d="M3 12s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.4"/>', step], ['Pause', '<path d="M9 5v14M15 5v14"/>', stop]] as const) { const b = el('button', '', `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`); b.setAttribute('aria-label', n); b.onclick = f; if (f === step) b.className = 'eye'; hud.touchbar.append(b); } touch.scooter = scooter; touch.camera = step; hud.reached = v => touch.show(walks, v); c.on('mouse', mouse);
+    for (const [n, d, f] of [[t('Step back or in'), '<path d="M3 12s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.4"/>', step], [t('Pause'), '<path d="M9 5v14M15 5v14"/>', stop]] as const) { const b = el('button', '', `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`); b.setAttribute('aria-label', n); b.onclick = f; if (f === step) b.className = 'eye'; hud.touchbar.append(b); } touch.scooter = scooter; touch.camera = step; hud.reached = v => touch.show(walks, v); c.on('mouse', mouse);
     // tiles come in around the landing place while the camera is still far away
     const w = c.world as any, old = w.update.bind(w); w.update = (x: number, z: number, high = 0) => focus ? old(focus.x, focus.z, 0) : old(x, z, high);
     bytes(new URL('journey/scooters.bin', document.baseURI)).then(b => { const points = new Int16Array(b);
@@ -189,7 +190,7 @@ export const feature: Feature & Record<string, any> = {
         sign.title = limit.source;
         sign.dataset.limit = String(limit.mph);
         sign.querySelector('b')!.textContent = String(limit.mph);
-        sign.querySelector('span')!.textContent = limit.source.endsWith('estimate') ? 'EST. MPH' : 'MPH';
+        sign.querySelector('span')!.textContent = limit.estimate ? 'EST. MPH' : 'MPH';
       }
       sign.classList.toggle('over', Math.round(Math.abs(ctx.ride.speed) * MPH) > limit.mph);
     }

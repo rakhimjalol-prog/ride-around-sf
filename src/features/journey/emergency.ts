@@ -2,6 +2,7 @@ import type { Ctx } from '../../core/types';
 import type { Edge, Graph, Spot } from '../../core/graph';
 import type { Solid } from '../../core/world';
 import { motorLanes } from '../../core/lanes';
+import { t } from '../../core/lang';
 
 type Block = { edge: Edge; start: number; way: number };
 type Pose = { x: number; z: number; dx: number; dz: number };
@@ -103,7 +104,7 @@ export class Emergency {
     const {ride:r,graph:g,time}=this.c;
     if (time<this.nextSearch) return;
     this.nextSearch=time+.75;
-    this.message='Ambulance · Continue along a clear through street';
+    this.message=t('Ambulance · Continue along a clear through street');
     const p=g.nearest(r.x,r.z,10,eligible);
     if (!p) return;
     const dot=p.dx*r.forward.x+p.dz*r.forward.z;
@@ -155,9 +156,9 @@ export class Emergency {
       gap<=5 && separation> -5 && this.distance<14;
     if (violation) this.cited=true;
     if (separation < -5.8) this.passed=true;
-    this.message=this.passed?'Ambulance passed · Proceed when safe':
-      !aligned?'Ambulance on the through street':pos.junction?'Ambulance approaching · Clear the intersection':
-      yielded?'Stay stopped until the ambulance passes':'Ambulance behind · Pull right and stop';
+    this.message=this.passed?t('Ambulance passed · Proceed when safe'):
+      !aligned?t('Ambulance on the through street'):pos.junction?t('Ambulance approaching · Clear the intersection'):
+      yielded?t('Stay stopped until the ambulance passes'):t('Ambulance behind · Pull right and stop');
 
     // Check lateral clearance along the route. Slow behind a blocked lane,
     // and leave a stopped driver room to move right instead of pushing past.
@@ -199,7 +200,7 @@ export class Emergency {
       const passed=this.passed;
       this.clear();
       this.passed=passed;
-      this.message=passed?'Ambulance passed · Proceed when safe':'Route blocked · Looking for a clear approach';
+      this.message=passed?t('Ambulance passed · Proceed when safe'):t('Route blocked · Looking for a clear approach');
       this.nextSearch=this.c.time+2;
     }
     return violation;

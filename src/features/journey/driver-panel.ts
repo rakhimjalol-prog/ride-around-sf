@@ -2,6 +2,7 @@ import { settings } from '../../core/settings';
 import type { Ctx } from '../../core/types';
 import type { Driving } from './driving';
 import { lessons, type Practice } from './road-rules';
+import { t } from '../../core/lang';
 
 export function driverPanel(ctx: Ctx, driving: Driving, root: HTMLElement) {
   const panel = document.createElement('div');
@@ -10,11 +11,11 @@ export function driverPanel(ctx: Ctx, driving: Driving, root: HTMLElement) {
   const icon = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const CRASH = icon('<circle cx="8.5" cy="8" r="3"/><path d="M3 19.5c.6-3.1 2.8-5.2 5.5-5.2s4.9 2.1 5.5 5.2"/><circle cx="16.8" cy="9" r="2.4"/><path d="M15.6 14.4c2.6-.5 4.8 1.4 5.4 5.1"/>');
   panel.innerHTML = `<div class="driver-bar">
-    <button class="d-signal" data-key="KeyZ" title="Left signal (Z)" aria-label="Left signal">${icon('<path d="M10.5 4.5 3 12l7.5 7.5V15.2H21V8.8H10.5Z"/>')}<span class="d-txt">◀ Z</span></button>
-    <button class="d-signal d-right" data-key="KeyX" title="Right signal (X)" aria-label="Right signal">${icon('<path d="M13.5 4.5 21 12l-7.5 7.5V15.2H3V8.8h10.5Z"/>')}<span class="d-txt">X ▶</span></button>
-    <button class="d-lights" data-key="KeyH" title="Headlights (H)">${icon('<path d="M13.5 5.5c4 0 7 2.9 7 6.5s-3 6.5-7 6.5c-1.4 0-2-1-2-6.5s.6-6.5 2-6.5Z"/><path d="M3.5 8.5h5M3.5 12h5M3.5 15.5h5"/>')}<span class="d-txt"></span><small></small></button>
-    <button class="d-park" data-key="KeyJ" title="Parking brake (J)" aria-label="Parking brake"><span class="d-txt">J Park</span><b>Park</b></button>
-    <button class="d-drills" data-key="KeyK" title="Practice scenarios (K)" aria-label="Practice scenarios">${icon('<path d="M12 3.5 7.2 19h9.6L12 3.5Z"/><path d="M4.5 19.5h15M9.4 12.2h5.2M8.3 15.8h7.4"/>')}<span class="d-txt">Practice ▾</span><small>Practice</small></button>
+    <button class="d-signal" data-key="KeyZ" title="${t('Left signal (Z)')}" aria-label="${t('Left signal')}">${icon('<path d="M10.5 4.5 3 12l7.5 7.5V15.2H21V8.8H10.5Z"/>')}<span class="d-txt">◀ Z</span></button>
+    <button class="d-signal d-right" data-key="KeyX" title="${t('Right signal (X)')}" aria-label="${t('Right signal')}">${icon('<path d="M13.5 4.5 21 12l-7.5 7.5V15.2H3V8.8h10.5Z"/>')}<span class="d-txt">X ▶</span></button>
+    <button class="d-lights" data-key="KeyH" title="${t('Headlights (H)')}">${icon('<path d="M13.5 5.5c4 0 7 2.9 7 6.5s-3 6.5-7 6.5c-1.4 0-2-1-2-6.5s.6-6.5 2-6.5Z"/><path d="M3.5 8.5h5M3.5 12h5M3.5 15.5h5"/>')}<span class="d-txt"></span><small></small></button>
+    <button class="d-park" data-key="KeyJ" title="${t('Parking brake (J)')}" aria-label="${t('Parking brake')}"><span class="d-txt">J ${t('Park|gear')}</span><b>${t('Park|gear')}</b></button>
+    <button class="d-drills" data-key="KeyK" title="${t('Practice scenarios (K)')}" aria-label="${t('Practice scenarios')}">${icon('<path d="M12 3.5 7.2 19h9.6L12 3.5Z"/><path d="M4.5 19.5h15M9.4 12.2h5.2M8.3 15.8h7.4"/>')}<span class="d-txt">${t('Practice')} ▾</span><small>${t('Practice')}</small></button>
   </div><div class="driver-lessons" hidden></div>
   <button class="driver-note" data-key="KeyI" hidden></button>`;
   const [left,right,lights,park,choose] = panel.querySelectorAll('button');
@@ -71,12 +72,12 @@ export function driverPanel(ctx: Ctx, driving: Driving, root: HTMLElement) {
       case 'KeyH': r.lights = r.lights === 'auto' ? 'on' : r.lights === 'on' ? 'off' : 'auto'; break;
       case 'KeyJ':
         if (Math.abs(r.speed)<.2) r.parked = !r.parked;
-        else { info = 'Stop before engaging Park'; until = ctx.time+2; }
+        else { info = t('Stop before engaging Park'); until = ctx.time+2; }
         break;
       case 'KeyI':
         if (driving.rules.mustReport) {
           driving.rules.report(ctx);
-          info = driving.rules.mustReport ? 'Stop near the crash first' : 'Crash response completed';
+          info = driving.rules.mustReport ? t('Stop near the crash first') : t('Crash response completed');
           until = ctx.time+2;
         }
         break;
@@ -116,19 +117,19 @@ export function driverPanel(ctx: Ctx, driving: Driving, root: HTMLElement) {
       for (const button of menu.querySelectorAll('button'))
         button.setAttribute('aria-pressed', String(button.textContent === lessons[rules.practice]));
     }
-    const mode = r.lights === 'auto' ? 'Auto' : r.lights === 'on' ? 'On' : 'Off';
+    const mode = r.lights === 'auto' ? t('Auto') : r.lights === 'on' ? t('On') : t('Off'), named = t('Headlights: {mode}', { mode });
     set(lightsText,'H ' + mode); set(lightsTag,mode);
-    if (lights.getAttribute('aria-label') !== 'Headlights: ' + mode) lights.setAttribute('aria-label','Headlights: ' + mode);
-    set(parkText,r.parked ? 'J Drive' : 'J Park'); park.setAttribute('aria-pressed',String(r.parked));
-    const message = info && until>ctx.time ? info : rules.notice || (r.parked ? (touch ? 'Parked · tap Park to drive' : 'Parked · A / D turn wheels · J releases') : '');
+    if (lights.getAttribute('aria-label') !== named) lights.setAttribute('aria-label',named);
+    set(parkText,'J ' + (r.parked ? t('Drive') : t('Park|gear'))); park.setAttribute('aria-pressed',String(r.parked));
+    const message = info && until>ctx.time ? info : rules.notice || (r.parked ? (touch ? t('Parked · tap Park to drive') : t('Parked · A / D turn wheels · J releases')) : '');
     hint.hidden = !message || !menu.hidden;
     hint.classList.toggle('urgent',rules.mustReport || !!rules.alert);
     // After a crash a touch screen has no I: the note becomes a button that says what it does, and what to do first
     const crash = touch && rules.mustReport && message === rules.notice, stopped = Math.abs(r.speed) < .1;
     hint.classList.toggle('crash',crash); hint.classList.toggle('ready',crash && stopped);
-    if (crash) say(CRASH + `<b>Exchange info &amp; help</b><span>${stopped ? 'Crash · tap to help and exchange info' : 'Crash · stop the car first'}</span>`);
+    if (crash) say(CRASH + `<b>${t('Exchange info &amp; help')}</b><span>${stopped ? t('Crash · tap to help and exchange info') : t('Crash · stop the car first')}</span>`);
     else say(message.replace(/&/g,'&amp;').replace(/</g,'&lt;'));
-    const label = crash ? 'Exchange information and help after the crash' : null;
+    const label = crash ? t('Exchange information and help after the crash') : null;
     if (hint.getAttribute('aria-label') !== label) { if (label) hint.setAttribute('aria-label',label); else hint.removeAttribute('aria-label'); }
   }
   let said = '';

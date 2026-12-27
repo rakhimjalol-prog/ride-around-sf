@@ -46,7 +46,7 @@ export function counting(ctx: Ctx) {
   }, 1000);
   ctx.on('quality', (q: string) => { if (!begun || q === tier) return; const down = 'high mid low'.indexOf(q) > 'high mid low'.indexOf(tier); tier = q; once(state === 'pause' ? `quality:picked_${q}` : `quality:auto_${down ? 'down' : 'up'}`, { to: q, after_s: seconds() }); });
   ctx.on('find', (f: { title: string; n: number }) => { stories++; count('story_found', { story: f.title, found: f.n }); once(`story:${plain(f.title)}`); });
-  ctx.on('picked', (p: { kind: string; title: string }) => { const named = p.kind === 'place' || p.kind === 'find'; count('place_picked', named ? { kind: p.kind, place: p.title } : { kind: p.kind }); once(`pick:${named ? plain(p.title) : plain(p.kind)}`); });
+  ctx.on('picked', (p: { kind: string; title: string; en?: string }) => { const named = p.kind === 'place' || p.kind === 'find'; count('place_picked', named ? { kind: p.kind, place: p.en ?? p.title } : { kind: p.kind }); once(`pick:${named ? plain(p.title) : plain(p.kind)}`); });
   /* what was typed is nobody's business: only whether something was found, and what sort of thing */ ctx.on('sought', (f: { found: boolean; kind?: string }) => { count('map_search', { found: f.found, kind: f.kind ?? 'none' }); once(`search:${f.found ? plain(f.kind) : 'nothing'}`); });
   ctx.on('photo', () => { photos++; count('photo_taken'); }); ctx.on('hold', (car: unknown) => { if (car) once('cable_car_held'); }); ctx.on('park', () => once('use:park')); ctx.on('bell', () => once('use:bell'));
   ctx.on('volume', (v: number) => { if (state === 'pause' && v === 0) once('use:sound_off'); }); ctx.on('daytime', () => { if (state === 'pause') once('use:time_of_day'); });
