@@ -3,6 +3,8 @@ export interface Packed { meta: any; a: Record<string, any> }
 /** pos 3 floats, nor 4 bytes (-1..1), uv 2 floats, misc 4 bytes: shade, flutter, own number, layer. */
 export interface Verts { n: number; pos: Float32Array; nor: Int8Array; uv: Float32Array; misc: Uint8Array; index: Uint16Array | Uint32Array }
 export const LAYERS = 27, SIZE = 512, COLS = 7, LEAF = 12, UNDER = 24, LITTER = 25;
+/** Width of the table the light trees are drawn from (load.worker.ts fills it, material.ts reads it). Here and not in the worker: whatever the page imports from a worker's file runs that file on the page too, its `self.onmessage` included. */
+export const TABLE_W = 1024;
 const oct = (x: number, y: number, o: Float64Array) => { let z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const a = (1 - Math.abs(y)) * (x >= 0 ? 1 : -1), b = (1 - Math.abs(x)) * (y >= 0 ? 1 : -1); x = a; y = b; } const l = Math.hypot(x, y, z) || 1; o[0] = x / l; o[1] = y / l; o[2] = z / l; };
 /** One tree, lod 0 (near) or 1 (light). quads: four corners for every two triangles and no index (the light trees are drawn by looking corners up). */
 export function mesh(p: Packed, m: number, lod: 0 | 1, quads = false): Verts {
