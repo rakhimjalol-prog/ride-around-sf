@@ -79,7 +79,7 @@ export class Driving {
     if (impact) {
       this.rules.impact(ctx, impact.kind);
       const target = impact.kind === 'person' ? 'a pedestrian' : impact.kind === 'bicycle' ? 'a cyclist' : impact.kind === 'car' ? 'another vehicle' : 'an obstacle';
-      return { type: 'collision', road: this.road, speed: impact.speed * MPH, detail: 'Your car struck ' + target + (this.rules.mustReport ? '. Stop and press I to simulate helping and exchanging information before leaving.' : '. Stop and check for injuries and damage.') };
+      return { type: 'collision', road: this.road, speed: impact.speed * MPH, detail: 'Your car struck ' + target + (this.rules.mustReport ? `. Stop and ${typeof document !== 'undefined' && document.querySelector('.j.touch') ? 'tap Exchange info & help' : 'press I'} to simulate helping and exchanging information before leaving.` : '. Stop and check for injuries and damage.') };
     }
     // Sample at 30 Hz. Even at top speed the car moves just over a metre per sample.
     this.sample -= dt;

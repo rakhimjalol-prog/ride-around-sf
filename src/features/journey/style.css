@@ -360,6 +360,15 @@ button.j-pad { background: rgba(23, 41, 44, .55); }
 .j.touch .driver-lessons { position: absolute; z-index: 2; top: calc(var(--t) + 54px); right: calc(var(--r) + 56px); width: 260px; margin: 0; pointer-events: auto; }
 .j.touch .driver-lessons button { padding: 10px 6px; }
 .j.touch .j-driver .driver-note { position: absolute; z-index: 1; left: 50%; bottom: var(--b); transform: translateX(-50%); width: max-content; max-width: min(300px, calc(100vw - 400px)); margin: 0; padding: 9px 12px; pointer-events: auto; }
+/* after a crash (no I on a touch screen): a button, at least a thumb high, that says what it does; brighter once the car stands and a tap counts */
+.j.touch .j-driver .driver-note.crash { display: grid; grid-template-columns: auto auto; column-gap: 10px; align-items: center; min-height: 52px; padding: 7px 16px 7px 12px; border-radius: 14px; text-align: left; box-shadow: inset 0 0 0 2px rgba(255, 250, 240, .7), 0 4px 16px #10212640; }
+.j.touch .driver-note.crash::before { content: none; }
+.j.touch .driver-note.crash svg { display: block; grid-row: span 2; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.j.touch .driver-note.crash b { font-size: 15px; line-height: 1.15; }
+.j.touch .driver-note.crash span { font-size: 12px; font-weight: 600; line-height: 1.2; opacity: .88; }
+.j.touch .j-driver .driver-note.crash:not(.ready) { opacity: .86; }
+.j.touch .j-driver .driver-note.crash.ready { background: #c23a22; animation: d-ready 1.2s ease-in-out infinite; }
+@keyframes d-ready { 50% { box-shadow: inset 0 0 0 2px #fffaf0, 0 0 0 7px rgba(255, 207, 112, .45); } }
 /* the small box the Mirai page shows while the phone stands upright: both signals over steer, lights and drills in a second column */
 @media (max-width: 480px) {
   .j.touch .d-signal, .j.touch .d-park { width: 50px; height: 50px; }
@@ -373,4 +382,5 @@ button.j-pad { background: rgba(23, 41, 44, .55); }
   .j.touch.drive .j-where { max-width: calc(100vw - 250px); }
   .j.touch .driver-lessons { top: calc(var(--t) + 52px); right: var(--r); width: min(260px, calc(100vw - var(--l) - var(--r))); }
   .j.touch .j-driver .driver-note { left: calc(var(--l) + 96px); right: calc(var(--r) + 106px); bottom: auto; top: calc(var(--t) + 64px); transform: none; width: auto; max-width: none; }
+  .j.touch .j-driver .driver-note.crash { grid-template-columns: 1fr; text-align: center; min-height: 48px; padding: 6px 10px; } .j.touch .driver-note.crash svg { display: none; } .j.touch .driver-note.crash b { font-size: 13.5px; } .j.touch .driver-note.crash span { font-size: 11px; }
 }

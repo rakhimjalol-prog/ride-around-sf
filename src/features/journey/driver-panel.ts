@@ -8,6 +8,7 @@ export function driverPanel(ctx: Ctx, driving: Driving, root: HTMLElement) {
   panel.className = 'j-driver';
   // With a keyboard the words and keys (.d-txt); on a touch screen (style.css, .j.touch) the pictures: the signals by the thumbs, Park over Back, lights and drills at the top
   const icon = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const CRASH = icon('<circle cx="8.5" cy="8" r="3"/><path d="M3 19.5c.6-3.1 2.8-5.2 5.5-5.2s4.9 2.1 5.5 5.2"/><circle cx="16.8" cy="9" r="2.4"/><path d="M15.6 14.4c2.6-.5 4.8 1.4 5.4 5.1"/>');
   panel.innerHTML = `<div class="driver-bar">
     <button class="d-signal" data-key="KeyZ" title="Left signal (Z)" aria-label="Left signal">${icon('<path d="M10.5 4.5 3 12l7.5 7.5V15.2H21V8.8H10.5Z"/>')}<span class="d-txt">◀ Z</span></button>
     <button class="d-signal d-right" data-key="KeyX" title="Right signal (X)" aria-label="Right signal">${icon('<path d="M13.5 4.5 21 12l-7.5 7.5V15.2H3V8.8h10.5Z"/>')}<span class="d-txt">X ▶</span></button>
@@ -119,11 +120,18 @@ export function driverPanel(ctx: Ctx, driving: Driving, root: HTMLElement) {
     set(lightsText,'H ' + mode); set(lightsTag,mode);
     if (lights.getAttribute('aria-label') !== 'Headlights: ' + mode) lights.setAttribute('aria-label','Headlights: ' + mode);
     set(parkText,r.parked ? 'J Drive' : 'J Park'); park.setAttribute('aria-pressed',String(r.parked));
-    const notice = touch ? rules.notice.replace(' [I]',' · tap here') : rules.notice;
-    const message = info && until>ctx.time ? info : notice || (r.parked ? (touch ? 'Parked · tap Park to drive' : 'Parked · A / D turn wheels · J releases') : '');
+    const message = info && until>ctx.time ? info : rules.notice || (r.parked ? (touch ? 'Parked · tap Park to drive' : 'Parked · A / D turn wheels · J releases') : '');
     hint.hidden = !message || !menu.hidden;
     hint.classList.toggle('urgent',rules.mustReport || !!rules.alert);
-    set(hint,message);
+    // After a crash a touch screen has no I: the note becomes a button that says what it does, and what to do first
+    const crash = touch && rules.mustReport && message === rules.notice, stopped = Math.abs(r.speed) < .1;
+    hint.classList.toggle('crash',crash); hint.classList.toggle('ready',crash && stopped);
+    if (crash) say(CRASH + `<b>Exchange info &amp; help</b><span>${stopped ? 'Crash · tap to help and exchange info' : 'Crash · stop the car first'}</span>`);
+    else say(message.replace(/&/g,'&amp;').replace(/</g,'&lt;'));
+    const label = crash ? 'Exchange information and help after the crash' : null;
+    if (hint.getAttribute('aria-label') !== label) { if (label) hint.setAttribute('aria-label',label); else hint.removeAttribute('aria-label'); }
   }
+  let said = '';
+  function say(html: string) { if (said !== html) { said = html; hint.innerHTML = html; } }
   return { press, frame };
 }
