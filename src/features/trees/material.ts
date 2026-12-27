@@ -1,5 +1,5 @@
 /** What trees are made of: leaves that let light through, bark, wind. One shader for the near trees and one for the light ones that looks its corners up in a table. */
-import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl'; import type { Ctx } from '../../core/types'; import { LAYERS, LEAF, SIZE } from './grow'; import { TABLE_W, type Loaded } from './load.worker';
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl'; import type { Ctx } from '../../core/types'; import { LAYERS, LEAF, SIZE, TABLE_W } from './grow'; import type { Loaded } from './load.worker';
 const { Fn, attribute, cameraViewMatrix, cos, cross, dFdx, dFdy, Discard, dot, float, If, int, ivec2, length, log2, max, mix, normalize, positionLocal, positionViewDirection, positionWorld, screenCoordinate, select, sign, sin, smoothstep, texture, textureLoad, varyingProperty, vec2, vec3, vec4, vertexIndex, diffuseColor, normalView, interleavedGradientNoise, fwidth } = TSL as any;
 /** Wrapped light on leaves and light through them. leaf = 0 (bark) .. 1, through = colour of the light that comes through. Shadows arrive in lightColor. */
 class LeafLight extends (THREE as any).PhysicalLightingModel {

@@ -1,8 +1,9 @@
 /** Fetches and unpacks everything the trees need, off the page: pictures into layers, models into meshes, light models into one table. */
-import { loadPacked } from '../../core/pack'; import { lean, pixels } from '../../core/image'; import { COLS, LAYERS, mesh, type Verts } from './grow';
-export const TABLE_W = 1024;
+import { loadPacked } from '../../core/pack'; import { lean, pixels } from '../../core/image'; import { COLS, LAYERS, TABLE_W, mesh, type Verts } from './grow';
 export interface Loaded { models: any[]; /** Pixels of a layer: SIZE, half of it on a phone. */ size: number; cut: Float32Array; color: Uint8Array; normal: Uint8Array; near: Verts[]; table: Float32Array; tableH: number; stride: number }
 self.onmessage = async (e: MessageEvent) => {
+  // only what trees/index.ts sends: should this file ever run on the page again, the page's own messages and its answers to them must not set off fetching
+  if (typeof e.data?.base !== 'string') return;
   try {
     lean.on = e.data.small; const base: string = e.data.base, [p, c, n, m] = await Promise.all([loadPacked(base + 'trees.bin'), pixels(base + 'color.webp'), pixels(base + 'normal.webp'), pixels(base + 'mask.webp')]);
     const SIZE = c.width / COLS, S2 = SIZE * SIZE, color = new Uint8Array(LAYERS * S2 * 4), normal = new Uint8Array(LAYERS * S2 * 2), C = new Uint32Array(c.data.buffer), M = new Uint32Array(m.data.buffer), N = new Uint32Array(n.data.buffer), O = new Uint32Array(color.buffer), Q = new Uint16Array(normal.buffer);
