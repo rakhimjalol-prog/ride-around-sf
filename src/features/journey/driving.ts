@@ -3,13 +3,15 @@ import type { Edge, Spot } from '../../core/graph';
 import { MPH } from '../../core/ride';
 import { light, RED } from '../furniture/signals';
 import { RoadRules } from './road-rules';
+import { sentences, t } from '../../core/lang';
 import limits from './limits.json';
 
 const streets: Record<string, number[][]> = limits;
-type Limit = { mph: number; source: string };
-const city = { mph: 25, source: 'City estimate' };
-const bridge = { mph: 45, source: 'Bridge' };
-const alley = { mph: 15, source: 'Alley estimate' };
+type Limit = { mph: number; source: string; /** The source is an estimate (the sign says EST.); the source itself is in the player's language. */ estimate?: boolean };
+const city = { mph: 25, source: t('City estimate'), estimate: true };
+const bridge = { mph: 45, source: t('Bridge') };
+const alley = { mph: 15, source: t('Alley estimate'), estimate: true };
+const schoolZone = { mph: 20, source: t('School practice') };
 
 // Match by street name and the nearest segment in map metres. Graph IDs
 // change when the production build reindexes the northern part of the city.
@@ -78,8 +80,8 @@ export class Driving {
     const impact = r.carImpact;
     if (impact) {
       this.rules.impact(ctx, impact.kind);
-      const target = impact.kind === 'person' ? 'a pedestrian' : impact.kind === 'bicycle' ? 'a cyclist' : impact.kind === 'car' ? 'another vehicle' : 'an obstacle';
-      return { type: 'collision', road: this.road, speed: impact.speed * MPH, detail: 'Your car struck ' + target + (this.rules.mustReport ? `. Stop and ${typeof document !== 'undefined' && document.querySelector('.j.touch') ? 'tap Exchange info & help' : 'press I'} to simulate helping and exchanging information before leaving.` : '. Stop and check for injuries and damage.') };
+      const target = impact.kind === 'person' ? t('Your car struck a pedestrian.') : impact.kind === 'bicycle' ? t('Your car struck a cyclist.') : impact.kind === 'car' ? t('Your car struck another vehicle.') : t('Your car struck an obstacle.');
+      return { type: 'collision', road: this.road, speed: impact.speed * MPH, detail: sentences(target, this.rules.mustReport ? typeof document !== 'undefined' && document.querySelector('.j.touch') ? t('Stop and tap Exchange info & help to simulate helping and exchanging information before leaving.') : t('Stop and press I to simulate helping and exchanging information before leaving.') : t('Stop and check for injuries and damage.')) };
     }
     // Sample at 30 Hz. Even at top speed the car moves just over a metre per sample.
     this.sample -= dt;
@@ -94,7 +96,7 @@ export class Driving {
     this.road = road?.edge.name || '';
     this.limit = road && speedLimit(road);
     const extra = this.rules.sample(ctx, road, 1/30, travelled);
-    if (this.rules.school && (!this.limit || this.limit.mph >= 20)) this.limit = { mph: 20, source: 'School practice' };
+    if (this.rules.school && (!this.limit || this.limit.mph >= 20)) this.limit = schoolZone;
     const issue = (type: 'yield' | 'wrong', detail: string, street = this.road): Incident => ({ type, road: street, speed, detail });
 
     // Only crossing pedestrians whose path intersects the front of this car.
@@ -111,7 +113,7 @@ export class Driving {
     }
     if (conflict && !this.crossing) {
       this.crossing = true;
-      return issue('yield', 'You drove into the path of a pedestrian crossing the street. Yield until the path is clear.');
+      return issue('yield', t('You drove into the path of a pedestrian crossing the street. Yield until the path is clear.'));
     }
     if (!conflict && r.speed > 0) this.crossing = false;
 
@@ -124,7 +126,7 @@ export class Driving {
     else if (r.speed > 0) this.wrongDistance = 0;
     if (this.wrongDistance >= 3 && !this.wrong) {
       this.wrong = true;
-      return issue('wrong', 'You drove against the designated direction of a one-way street. Return to a legal direction when safe.');
+      return issue('wrong', t('You drove against the designated direction of a one-way street. Return to a legal direction when safe.'));
     }
     if (road && (!road.edge.oneway || alignment > .5)) this.wrong = false;
 
@@ -132,16 +134,16 @@ export class Driving {
     if (this.limit && speed <= this.limit.mph) this.speeding = false;
     if (this.limit && !this.speeding && speed >= this.limit.mph + 5) {
       this.speeding = true;
-      return { type: this.limit.source === 'School practice' ? 'school' : 'speed', road: this.road, speed, limit: this.limit.mph,
-        detail: Math.round(speed) + ' mph in a ' + this.limit.mph + ' mph zone (' + this.limit.source + '). Slow down to the limit or a safe lower speed.' };
+      return { type: this.limit === schoolZone ? 'school' : 'speed', road: this.road, speed, limit: this.limit.mph,
+        detail: t('{speed} mph in a {limit} mph zone ({source}). Slow down to the limit or a safe lower speed.', { speed: Math.round(speed), limit: this.limit.mph, source: this.limit.source }) };
     }
   }
 
   private intersection(ctx: Ctx, p: Spot | null): Incident | undefined {
     const r = ctx.ride, g = ctx.graph, f = r.forward;
     const red = (a: Approach): Incident => ({ type: 'red', road: a.edge.name, speed: r.speed * MPH,
-      detail: a.stopped ? 'You continued through the intersection on red after stopping. Wait for a permitted signal.' :
-        'You entered on red without stopping. Stop before the crosswalk, even when a turn on red is permitted.' });
+      detail: a.stopped ? t('You continued through the intersection on red after stopping. Wait for a permitted signal.') :
+        t('You entered on red without stopping. Stop before the crosswalk, even when a turn on red is permitted.') });
     // A complete stop on circular red can precede a legal turn. Wait to see
     // whether the driver goes straight or turns instead of citing the stop.
     const a = this.pending;
@@ -151,7 +153,7 @@ export class Driving {
       if (r.speed >= 0 && (a.prohibited && Math.abs(turn) > .55 || turn < -.55 && (!a.edge.oneway || p && !p.edge.oneway))) {
         this.pending = undefined;
         return { type: 'turnRed', road: a.edge.name, speed: Math.abs(r.speed) * MPH,
-          detail: 'This turn was not permitted on red. Wait for a permitted signal and yield before turning.' };
+          detail: t('This turn was not permitted on red. Wait for a permitted signal and yield before turning.') };
       }
       if (r.speed < 0 || turn > .55 || (turn < -.55 && a.edge.oneway && p?.edge.oneway && p.edge !== a.edge)) this.pending = undefined;
       else if (forward > 2 || Math.hypot(r.x - g.nx[a.node], r.z - g.nz[a.node]) > a.setback + 6) {
@@ -178,7 +180,7 @@ export class Driving {
     if (!crossing) return;
     gate.entered = true;
     if (ctrl === 1 && !gate.stopped) return { type: 'stop', road: e.name, speed: r.speed * MPH,
-      detail: 'You passed a stop sign without a complete stop. Stop before the line and yield before proceeding.' };
+      detail: t('You passed a stop sign without a complete stop. Stop before the line and yield before proceeding.') };
     if (ctrl === 2 && this.signal(node, e.id, ctx.time, g) === RED) {
       if (!gate.stopped) return red(gate);
       gate.prohibited = this.rules.noTurn;

@@ -1,6 +1,6 @@
 // Package only the playable tiles. Keep the horizon, terrain and bridge scenery
 // in their original coordinate system so the opening flight can cross the bay.
-import { cpSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import assert from 'node:assert/strict';
 import { editPacked, read } from './squeeze.mjs';
@@ -53,6 +53,12 @@ function destinations(dir, pack, inArea) {
   for (const name of ['finds', 'places']) {
     const file = join(dir, 'journey', name + '.json');
     write(file, json(file).filter(p => inArea(p.x, p.z, 1)));
+  }
+  // the stories in other languages (src/core/lang.ts), by English title: only those still here
+  const kept = new Set(json(join(dir, 'journey/finds.json')).map(f => f.t));
+  for (const lang of ['es', 'ru', 'ja', 'zh']) {
+    const file = join(dir, 'journey', `finds.${lang}.json`);
+    if (existsSync(file)) write(file, Object.fromEntries(Object.entries(json(file)).filter(([t]) => kept.has(t))));
   }
   const file = join(dir, 'journey/scooters.bin'), raw = readFileSync(file);
   const points = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2);

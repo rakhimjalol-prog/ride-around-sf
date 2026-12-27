@@ -3,6 +3,7 @@ import type { Guest } from '../../core/guests';
 import type { Solid } from '../../core/world';
 import { ROAD, WALK } from '../../core/tile';
 import { motorLanes } from '../../core/lanes';
+import { t } from '../../core/lang';
 
 export interface Stop {
   x: number; z: number; y: number; dx: number; dz: number; pitch: number;
@@ -15,6 +16,8 @@ export interface BusView {
   hide(): void;
 }
 const clamp = (x: number) => Math.max(0,Math.min(1,x));
+// Out here: step() has its own t, the time since the bus stopped.
+const notes = { search: t('School bus · Continue toward a clear block with a sidewalk'), amber: t('School bus · Amber lights · Prepare to stop'), red: t('School bus · Stop until red lights go out'), off: t('School bus · Lights off · Pass when safe') };
 
 // Positive before the stop, negative after. Both drivers and AI use the
 // approaching bumper and the same street-width and direction tests.
@@ -118,7 +121,7 @@ export class SchoolBus {
       this.nextSearch=c.time+(practice ? .7 : 1.5);
       const s=findStop(c,!practice);
       if (!s || !practice && this.last && Math.hypot(this.last.x-s.x,this.last.z-s.z)<110) {
-        this.message=practice?'School bus · Continue toward a clear block with a sidewalk':'';
+        this.message=practice?notes.search:'';
         return false;
       }
       this.stop=this.last=s; this.view.place(s);
@@ -148,8 +151,8 @@ export class SchoolBus {
       ? Infinity : busGap(s,r.x,r.z,f.x,f.z,r.hatch!.len);
     const passed=this.red && r.speed>0 && this.previous>=0 && this.previous<3 && gap<0 && gap> -3;
     this.previous=gap;
-    this.message=t<0?'School bus · Amber lights · Prepare to stop':this.red?
-      'School bus · Stop until red lights go out':'School bus · Lights off · Pass when safe';
+    this.message=t<0?notes.amber:this.red?
+      notes.red:notes.off;
     if (!Number.isFinite(gap) || gap< -12) this.message='';
     return passed;
   }

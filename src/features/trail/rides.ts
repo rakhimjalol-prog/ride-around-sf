@@ -1,5 +1,5 @@
 /** The rides one has recorded. They stay in the browser's own storage, each under a name of its own, until they are deleted or the browser's data is cleared; nothing is sent anywhere. */
-import { gpx, filed } from '../../core/line'; import { metric } from '../../core/settings';
+import { gpx, filed } from '../../core/line'; import { metric } from '../../core/settings'; import { t, tag } from '../../core/lang';
 import { Way, clean } from './way';
 export interface Ride { /** When it began (ms): it is known by that. */ t: number; name: string; /** Metres ridden and climbed. */ len: number; climb: number; /** The line, as `Way` writes it. */ w: string }
 /** Metres: shorter is no route. */ export const LEAST = 100;
@@ -29,4 +29,4 @@ export class Rides {
 const one = (v: number) => v < 9.95 ? v.toFixed(1) : String(Math.round(v));
 /** Miles or kilometres, as set in the pause or at /routes. */
 export const long = (m: number) => metric() ? `${one(m / 1000)} km` : `${one(m / 1609.344)} mi`, fine = (m: number) => metric() ? `${(m / 1000).toFixed(2)} km` : `${(m / 1609.344).toFixed(2)} mi`, high = (m: number) => metric() ? `${Math.round(m)} m` : `${Math.round(m * 3.28084)} ft`, miles = (m: number) => Math.round(m / 160.9344) / 10;
-export const when = (t: number) => { const d = new Date(t), day = (v: number) => new Date(v).setHours(0, 0, 0, 0), n = Math.round((day(Date.now()) - day(t)) / 864e5); return n < 1 ? `today at ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : n < 2 ? 'yesterday' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+export const when = (at: number) => { const d = new Date(at), day = (v: number) => new Date(v).setHours(0, 0, 0, 0), n = Math.round((day(Date.now()) - day(at)) / 864e5); return n < 1 ? t('today at {time}', { time: d.toLocaleTimeString(tag, { hour: 'numeric', minute: '2-digit' }) }) : n < 2 ? t('yesterday') : d.toLocaleDateString(tag, { month: 'short', day: 'numeric' }); };
