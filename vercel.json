@@ -2,8 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "installCommand": "npm ci --ignore-scripts --no-audit --no-fund",
-  "buildCommand": "npx vite build",
+  "buildCommand": "npx vite build && node tools/release.mjs dist",
   "outputDirectory": "dist",
+  "rewrites": [{ "source": "/r/:id/:path*", "destination": "/:path*" }],
   "headers": [
     {
       "source": "/(.*)",
@@ -19,6 +20,10 @@
     },
     {
       "source": "/assets/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/r/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     }
   ]
