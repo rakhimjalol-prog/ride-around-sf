@@ -65,26 +65,28 @@ export function points(type: Violation) {
 
 export const title = (type: Violation) => rules[type][0];
 
-/** Seconds of driving; a ticket on the screen stops the clock. Violations within TOGETHER of the first one go on one ticket, and a violation is not written again until AGAIN after its last ticket. */
-export const TOGETHER = 3, AGAIN = 5;
-/** Gathers what driving finds into tickets. */
+/** Seconds of driving (a ticket on the screen stops the clock): police lights take the map's place this long from the first violation, and once they are gone, none come for QUIET. */
+export const LIGHTS = 30, QUIET = 60;
+/** Gathers what driving finds into the ticket behind the police lights. Each kind of violation is on it once. */
 export class Docket {
-  private clock = 0; private due = 0; private open: Incident[] = []; private last = new Map<Violation, number>();
-  /** On the ticket being written, the first one first. */
+  private clock = 0; private since = 0; private open: Incident[] = []; private quiet = -Infinity;
+  /** On the ticket: the first of each kind, in the order they happened. */
   get noted(): readonly Incident[] { return this.open; }
-  /** False: on this ticket already, or on one a moment ago. */
+  /** The police lights are on. */
+  get on() { return this.open.length > 0; }
+  /** True: new on the ticket (the first turns the lights on). False: on it already, or in the quiet after the lights, when nothing is noted. */
   add(event: Incident): boolean {
-    if (this.open.some(o => o.type === event.type) || this.clock - (this.last.get(event.type) ?? -Infinity) < AGAIN) return false;
-    if (!this.open.length) this.due = this.clock + TOGETHER;
+    if (this.clock < this.quiet || this.open.some(o => o.type === event.type)) return false;
+    if (!this.open.length) this.since = this.clock;
     this.open.push(event); return true;
   }
-  /** Time goes on; the ticket, once it is due. */
-  step(dt: number): Incident[] | undefined {
+  /** Time goes on; true when the lights go off now, and the ticket with them. */
+  step(dt: number): boolean {
     this.clock += dt;
-    if (!this.open.length || this.clock < this.due) return;
-    const all = this.open; this.open = []; for (const e of all) this.last.set(e.type, this.clock); return all;
+    if (!this.open.length || this.clock - this.since < LIGHTS) return false;
+    this.open = []; this.quiet = this.clock + QUIET; return true;
   }
-  /** Somewhere else all of a sudden (a trip by map): what was noted is dropped. */
+  /** Somewhere else all of a sudden (a trip by map): the lights go off, with no quiet after. */
   clear() { this.open = []; }
 }
 

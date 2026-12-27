@@ -384,3 +384,21 @@ button.j-pad { background: rgba(23, 41, 44, .55); }
   .j.touch .j-driver .driver-note { left: calc(var(--l) + 96px); right: calc(var(--r) + 106px); bottom: auto; top: calc(var(--t) + 64px); transform: none; width: auto; max-width: none; }
   .j.touch .j-driver .driver-note.crash { grid-template-columns: 1fr; text-align: center; min-height: 48px; padding: 6px 10px; } .j.touch .driver-note.crash svg { display: none; } .j.touch .driver-note.crash b { font-size: 13.5px; } .j.touch .driver-note.crash span { font-size: 11px; }
 }
+
+/* Police lights in the map's place while a training ticket waits (hud.ts police(), index.ts ticket()): pressed, the ticket.
+   One red and one blue flash a second, a small area: well within the three flashes a second that may trouble someone. */
+.j-police { position: absolute; inset: 4px; display: none; place-items: center; border-radius: 50%; overflow: hidden; font-style: normal; background: #0c1822; box-shadow: 0 0 0 2px #fffaf0, 0 4px 14px rgba(10, 22, 25, .32); }
+.j.touch .j-police { inset: 3px; }
+.j-police::before, .j-police::after { content: ''; position: absolute; top: 0; bottom: 0; width: 50%; }
+.j-police::before { left: 0; background: radial-gradient(circle at 78% 50%, #ff4a4a 0, #e01a1aa6 36%, transparent 74%); animation: j-red 1s linear infinite; }
+.j-police::after { right: 0; background: radial-gradient(circle at 22% 50%, #4f8aff 0, #1a52e0a6 36%, transparent 74%); animation: j-blue 1s linear infinite; }
+.j-dial .j-police svg { position: relative; inset: auto; z-index: 1; width: 46%; height: 46%; fill: none; stroke: #fffaf0; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
+.j-many, .j-press { position: absolute; z-index: 2; display: none; font-style: normal; pointer-events: none; }
+.j-many { right: -3px; top: -3px; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: var(--rust); color: #fffaf0; font: 800 13px/22px Commissioner, system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px #fffaf0; }
+.j .j-press { display: none; left: 50%; bottom: -7px; margin: 0; transform: translateX(-50%); } /* .j kbd would show it everywhere */
+.j-dial.police .j-police { display: grid; }
+.j-dial.police .j-many, .j:not(.touch) .j-dial.police .j-press { display: block; }
+.j-dial.police .j-disc, .j-dial.police .j-north, .j-dial.police .j-hunt, .j-dial.police .j-own, .j-dial.police .j-cab, .j-dial.police > svg > path { visibility: hidden; }
+@keyframes j-red { 0%, 42% { opacity: 1; } 50%, 92% { opacity: .12; } 100% { opacity: 1; } }
+@keyframes j-blue { 0%, 42% { opacity: .12; } 50%, 92% { opacity: 1; } 100% { opacity: .12; } }
+@media (prefers-reduced-motion: reduce) { .j .j-police::before, .j .j-police::after { animation: none !important; opacity: .85; } }

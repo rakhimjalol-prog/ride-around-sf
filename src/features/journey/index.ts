@@ -4,7 +4,7 @@ import { bytes, json } from '../../core/net'; import type { Ctx, Feature } from 
 import { begin, carry, given } from '../guide/given';
 import { MPH } from '../../core/ride';
 import { Driving } from './driving';
-import { Docket, TOGETHER, showTicket, title as named } from './ticket';
+import { Docket, showTicket, title as named } from './ticket';
 import { Emergency } from './emergency';
 import { SchoolBus } from './school-bus';
 import { busModel } from './bus-model';
@@ -42,7 +42,7 @@ const smooth = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * 
 function gaze() { flight = null; after = 0; ctx.cameraman = dt => { if (still()) return; after += Math.min(dt, .05); climb(LENGTH + after); hear(LENGTH + after, dt); const e = eyes(ctx), k = smooth((after - 1.5) / 1.9); if (after >= 3.4) { lens(0); ride(); return; } setPose(ctx, { ...e, yaw: VIEW.yaw + (near(e.yaw, VIEW.yaw) - VIEW.yaw) * k, pitch: VIEW.pitch + (e.pitch - VIEW.pitch) * k }); lens((1 + .06 * Math.min(1, after / 1.5)) * (1 - k)); }; }
 const ride = () => { setTimeout(tell, 500); ctx.cameraman = null;  after = 0; focus = null; flight = null; (ctx as any).hurry = false; rode = true; if (!settings.day && clock >= 0) clock = -1; ctx.ride.locked = false; go('ride'); hud.size(); if (W.scoot?.ready) air.stop(3); else ctx.on('ready', () => setTimeout(() => air.stop(3), 3000)); /* the wind stays until the city can be heard */ };
 /** Puts the rider down; once more when the real ground has come. */
-function put(p: Stand, look?: number) { place = p; docket.clear(); hud?.said('ticket'); ctx.ride.put(p.x, p.z, p.yaw); ctx.ride.lean = ctx.ride.pitch = 0; eye().tilt = -.12; eye().yaw = look === undefined ? 0 : Math.max(-1.25, Math.min(1.25, near(look, p.yaw) - p.yaw)); grounded = false; }
+function put(p: Stand, look?: number) { place = p; docket.clear(); hud?.police([]); ctx.ride.put(p.x, p.z, p.yaw); ctx.ride.lean = ctx.ride.pitch = 0; eye().tilt = -.12; eye().yaw = look === undefined ? 0 : Math.max(-1.25, Math.min(1.25, near(look, p.yaw) - p.yaw)); grounded = false; }
 /** The streets around the landing place stand, and are on the graphics card (world.ts lets nothing stand before). Whatever else is still being made, cars at the other end of the street say, nobody waits for. */
 function ready() { const c = ctx as any, ok = c.here && ctx.world.settled(place.x, place.z, 300); if (ok && !grounded) { const y = eye().yaw; place = settle(ctx, place); ctx.ride.put(place.x, place.z, place.yaw); eye().yaw = y; grounded = true; } c.hurry = !ok && !!flight && !rode; return ok && grounded; }
 /** The last part of every flight: down along the street, from behind. */
@@ -118,6 +118,11 @@ let walks = false; function change(on: boolean) {
   walks = on; root.classList.toggle('foot', on); touch.release(); touch.show(on, false); if (!on) { hud.said('foot'); return; } hud.used('off');
   if (!(keep.used ?? []).includes('foot')) { (keep.used ??= []).push('foot'); save(); hud.say(touch.on ? 'Tilt the stick far to run. Your scooter waits here, and any green one will take you' : 'Your scooter waits here, and any green one will take you', 9, 'foot'); }
 }
+/** The dial: police lights while the training ticket has violations on it (ticket.ts Docket), the map otherwise. */
+const lights = () => hud.police(docket.noted.map(e => named(e.type)));
+/** The lights pressed, or O: the ticket, and driving waits while it is open. The lights stay their time. */
+function ticket() { if (state !== 'ride' || !docket.on) return; hud.hush(); go('ticket'); showTicket(root, [...docket.noted], () => { ctx.input.keys.clear(); go('ride'); }); }
+/** When a finger last pressed the lights: its click, if one comes, is not a second press. */ let tapped = -1e9;
 let from: State = 'ride'; function stop() { if (state !== 'ride' && state !== 'fly') return; from = state; hud.hush(); go('pause'); pause.show(); } function resume() { if (state !== 'pause') return; pause.hide(); go(from); }
 function snap() { if (state === 'pause') { pause.hide(); state = 'ride'; } if (state !== 'ride') return; hud.used('photo'); go('photo'); photo.start(); ctx.cameraman = dt => photo.frame(dt); for (const e of Array.from(ctx.ui.children)) if (e !== root) (e as HTMLElement).style.visibility = 'hidden'; }
 function unsnap() { if (state !== 'photo') return; photo.stop(); for (const e of Array.from(ctx.ui.children)) if (e !== root) (e as HTMLElement).style.visibility = ''; ctx.cameraman = null; go('ride'); }
@@ -137,6 +142,7 @@ function keys() {
       if (e.repeat || !['Tab', 'Escape', 'Enter', 'Space'].includes(c)) e.preventDefault();
       return;
     }
+    if (state === 'ride' && c === 'KeyO' && docket.on && !e.repeat) { stopIt(); ticket(); return; }
     if (state === 'ride' && ctx.ride.car && !ctx.foot?.on && !e.repeat && controls?.press(c)) { stopIt(); return; }
     if (state === 'title' || state === 'fly' || state === 'turn') { if (/^(F\d+|Tab|Shift|Alt|Meta|Control|Caps)/.test(e.key) || e.repeat) return; stopIt(); return; }
     if (state === 'map') { if (map.key(e)) e.stopImmediatePropagation(); else if (c === 'Escape' || c === 'KeyM') { stopIt(); hideMap(); } return; } if (state === 'pause') { if (c === 'Escape' || c === 'KeyP' && !board.open) { stopIt(); if (!pause.back()) resume(); } else { if (!e.repeat && pause.key(e)) e.preventDefault(); e.stopImmediatePropagation(); } return; }
@@ -154,7 +160,7 @@ export const feature: Feature & Record<string, any> = {
     c.emergency = new Emergency(c);
     c.schoolBus = new SchoolBus(c,busModel(c.scene));
     controls = driverPanel(ctx,driving,hud.root);
-    fog = el('div', 'j-fog'); root.append(hud.root, touch.root, photo.root, map.root, pause.root, board.rate, fog); touch.change = () => { root.classList.toggle('touch', touch.on); setTimeout(() => hud.size(), 60); }; touch.looking = () => state === 'ride'; root.classList.toggle('touch', touch.on); hud.dial.onclick = () => answered(() => showMap()); hud.size();
+    fog = el('div', 'j-fog'); root.append(hud.root, touch.root, photo.root, map.root, pause.root, board.rate, fog); touch.change = () => { root.classList.toggle('touch', touch.on); setTimeout(() => hud.size(), 60); }; touch.looking = () => state === 'ride'; root.classList.toggle('touch', touch.on); hud.dial.onclick = () => { if (performance.now() - tapped > 700) answered(docket.on ? ticket : () => showMap()); }; /* a finger acts as it lands: with a thumb on Go, iOS makes no click of a second finger's tap */ hud.dial.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || !docket.on || state !== 'ride') return; e.preventDefault(); tapped = performance.now(); ticket(); }); hud.size();
     for (const [n, d, f] of [['Step back or in', '<path d="M3 12s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.4"/>', step], ['Pause', '<path d="M9 5v14M15 5v14"/>', stop]] as const) { const b = el('button', '', `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`); b.setAttribute('aria-label', n); b.onclick = f; if (f === step) b.className = 'eye'; hud.touchbar.append(b); } touch.scooter = scooter; touch.camera = step; hud.reached = v => touch.show(walks, v); c.on('mouse', mouse);
     // tiles come in around the landing place while the camera is still far away
     const w = c.world as any, old = w.update.bind(w); w.update = (x: number, z: number, high = 0) => focus ? old(focus.x, focus.z, 0) : old(x, z, high);
@@ -170,14 +176,9 @@ export const feature: Feature & Record<string, any> = {
   },
   step(dt, c) {
     if (state !== 'ride' || c.paused || c.cameraman) return;
-    // what happens within a few seconds goes on one ticket (ticket.ts Docket); meanwhile a line says what was noted
-    const event = driving.step(dt, c);
-    if (event && docket.add(event)) hud.say(`Training ticket · ${docket.noted.map(e => named(e.type)).join(' · ')}`, TOGETHER + 1, 'ticket');
-    const list = docket.step(dt);
-    if (!list) return;
-    hud.hush(); hud.said('ticket');
-    go('ticket');
-    showTicket(root, list, () => { ctx.input.keys.clear(); go('ride'); });
+    // a violation puts police lights in the map's place, and driving goes on; the ticket waits behind them (ticket())
+    const event = driving.step(dt, c), added = !!event && docket.add(event);
+    if (docket.step(dt) || added) lights();
   },
   frame(dt) {
     const limit = ctx.ride.car && driving.limit;
