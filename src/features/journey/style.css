@@ -287,6 +287,11 @@ button.j-pad { background: rgba(23, 41, 44, .55); }
 .ticket-place { font-size: 15px; color: var(--rust); }
 .ticket-place span { white-space: nowrap; font-weight: 700; }
 .j-ticket p { line-height: 1.45; margin: 12px 0 17px; }
+.ticket-list { list-style: none; margin: 4px 0 17px; padding: 0; }
+.ticket-list li { padding: 11px 0 1px; border-top: 2px dashed #d6d0bd; }
+.ticket-list li:first-child { border-top: 0; padding-top: 2px; }
+.ticket-list h3 { font-size: 19px; line-height: 1.15; letter-spacing: -.02em; margin: 3px 0 5px; }
+.j-ticket .ticket-list p { font-size: 14px; margin: 6px 0 10px; }
 .ticket-effect { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; background: #ede9db; padding: 13px 16px; border-radius: 10px; }
 .ticket-effect b { display: block; font-size: 1.35em; }
 .ticket-effect p { grid-column: 1 / -1; font-size: 13px; margin: 6px 0 0; }
@@ -300,6 +305,7 @@ button.j-pad { background: rgba(23, 41, 44, .55); }
   .j-ticket h2 { font-size: 22px; margin: 3px 0; }
   .j-ticket p { margin: 4px 0; }
   .ticket-effect { padding: 6px 12px; }
+  .ticket-list li { padding-top: 5px; } .ticket-list h3 { font-size: 16px; margin: 1px 0 2px; } .j-ticket .ticket-list p { margin: 2px 0 5px; }
 }
 
 .j-driver { position: absolute; right: calc(var(--r) + 86px); top: var(--t); pointer-events: auto; font: 650 13px/1.25 Commissioner, system-ui, sans-serif; max-width: 92vw; }

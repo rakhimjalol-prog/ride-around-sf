@@ -63,12 +63,40 @@ export function points(type: Violation) {
   return 1;
 }
 
-export function showTicket(root: HTMLElement, event: Incident, resume: () => void) {
-  const [title, code] = rules[event.type];
-  const crash = event.type === 'collision';
-  const total = estimatedTotal(event), count = points(event.type);
-  const parking = count === 0 && event.type !== 'gridlock';
-  const consequence = crash ? 'DMV may assign a point if you were responsible. Any fine depends on the offense.'
+export const title = (type: Violation) => rules[type][0];
+
+/** Seconds of driving; a ticket on the screen stops the clock. Violations within TOGETHER of the first one go on one ticket, and a violation is not written again until AGAIN after its last ticket. */
+export const TOGETHER = 3, AGAIN = 5;
+/** Gathers what driving finds into tickets. */
+export class Docket {
+  private clock = 0; private due = 0; private open: Incident[] = []; private last = new Map<Violation, number>();
+  /** On the ticket being written, the first one first. */
+  get noted(): readonly Incident[] { return this.open; }
+  /** False: on this ticket already, or on one a moment ago. */
+  add(event: Incident): boolean {
+    if (this.open.some(o => o.type === event.type) || this.clock - (this.last.get(event.type) ?? -Infinity) < AGAIN) return false;
+    if (!this.open.length) this.due = this.clock + TOGETHER;
+    this.open.push(event); return true;
+  }
+  /** Time goes on; the ticket, once it is due. */
+  step(dt: number): Incident[] | undefined {
+    this.clock += dt;
+    if (!this.open.length || this.clock < this.due) return;
+    const all = this.open; this.open = []; for (const e of all) this.last.set(e.type, this.clock); return all;
+  }
+  /** Somewhere else all of a sudden (a trip by map): what was noted is dropped. */
+  clear() { this.open = []; }
+}
+
+/** One ticket for every violation on it, in the order they happened. */
+export function showTicket(root: HTMLElement, list: Incident[], resume: () => void) {
+  const one = list.length === 1, event = list[0], crash = list.some(e => e.type === 'collision');
+  const count = list.reduce((n, e) => n + points(e.type), 0), totals = list.map(estimatedTotal);
+  const known = totals.reduce<number>((s, t) => s + (t ?? 0), 0), varies = totals.includes(null);
+  const isParking = (e: Incident) => points(e.type) === 0 && e.type !== 'gridlock';
+  const parking = list.every(isParking), mixed = !parking && list.some(isParking);
+  const consequence = !one ? `Each violation is a separate charge.${crash ? ' DMV may assign a point for the collision if you were responsible.' : ''} ${parking ? 'Parking and stopping citations can carry fines without DMV points.' : 'Points are possible upon conviction. Court estimates include fees and assessments.'}`
+    : crash ? 'DMV may assign a point if you were responsible. Any fine depends on the offense.'
     : count === 2 ? 'Two points are possible upon conviction. Charges and penalties depend on the facts.'
     : count === 0 ? 'A parking or stopping citation can carry a fine without DMV points.'
     : 'A point is possible upon conviction. Court estimates include fees and assessments.';
@@ -79,22 +107,24 @@ export function showTicket(root: HTMLElement, event: Incident, resume: () => voi
   dialog.innerHTML = `
     <header><span>Training ticket</span><span>Driving paused</span></header>
     <section>
-      <small>San Francisco &nbsp; / &nbsp; ${code}</small>
-      <h2 id="ticket-heading">${title}</h2>
-      <div class="ticket-place"><strong></strong><span>${Math.round(event.speed)} mph${crash ? ' at impact' : ''}</span></div>
-      <p id="ticket-detail"></p>
+      <small>San Francisco &nbsp; / &nbsp; ${one ? rules[event.type][1] : `${list.length} violations`}</small>
+      <h2 id="ticket-heading">${one ? rules[event.type][0] : `${list.length} violations on one ticket`}</h2>
+      <div data-detail></div>
       <div class="ticket-effect" id="ticket-effect">
         <div><small>Possible DMV points</small><b>${count} ${count === 1 ? 'point' : 'points'}</b></div>
-        <div><small>${parking ? 'Est. SF fine' : 'Est. court total'}</small><b>${total === null ? 'Varies' : '$' + total}</b></div>
+        <div><small>${parking ? 'Est. SF fine' : 'Est. court total'}${one ? '' : 's'}</small><b>${varies ? known ? `$${known} + varies` : 'Varies' : '$' + known}</b></div>
         <p>${consequence}</p>
       </div>
     </section>
     <footer>
-      <span>${parking ? '2026 San Francisco' : '2026 California'} schedule. Actual penalties may vary.</span>
+      <span>${parking ? '2026 San Francisco schedule' : mixed ? '2026 California and San Francisco schedules' : '2026 California schedule'}. Actual penalties may vary.</span>
       <button type="button" autofocus>Resume driving</button>
     </footer>`;
-  dialog.querySelector('strong')!.textContent = event.road || 'San Francisco';
-  dialog.querySelector('#ticket-detail')!.textContent = event.detail;
+  const text = (tag: string, s: string) => { const e = document.createElement(tag); e.textContent = s; return e; };
+  const place = (e: Incident) => { const d = document.createElement('div'); d.className = 'ticket-place'; d.append(text('strong', e.road || 'San Francisco'), text('span', `${Math.round(e.speed)} mph${e.type === 'collision' ? ' at impact' : ''}`)); return d; };
+  const body = dialog.querySelector('[data-detail]')!;
+  if (one) { const p = text('p', event.detail); p.id = 'ticket-detail'; body.replaceWith(place(event), p); }
+  else { const l = document.createElement('ol'); l.className = 'ticket-list'; l.id = 'ticket-detail'; for (const e of list) { const li = document.createElement('li'); li.append(text('small', rules[e.type][1]), text('h3', rules[e.type][0]), place(e), text('p', e.detail)); l.append(li); } body.replaceWith(l); }
   const close = () => { dialog.close(); dialog.remove(); resume(); };
   dialog.querySelector('button')!.onclick = close;
   dialog.oncancel = e => { e.preventDefault(); close(); };

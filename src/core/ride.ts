@@ -1,4 +1,4 @@
-import { WEST, EAST, NORTH, SOUTH, inArea } from './area';
+import { WEST, EAST, NORTH, SOUTH, inArea } from './area'; import { drivable } from './graph';
 /** The scooter: motor, hills, kerbs, walls. No drawing in here: robots run it many times faster than real time. */
 import type { Ctx } from './types'; import type { Solid } from './world'; import { GRASS, SAND, WATER, WOOD } from './tile';
 export const MPH = 2.23694, LONG = 1.12 /* wheelbase */, STEP = 1 / 120;
@@ -94,7 +94,7 @@ export class Ride {
       z = clamp(z, NORTH + 2, SOUTH - 2);
       y = undefined;
     }
-    let h = y ?? this.level(x, z); if (W.slot(x, z)?.data && !W.free(x, z, h, R + .04, true)) { const p = this.beside(x, z, yaw, h) ?? this.berth(x, z, yaw); if (p) { x = p.x; z = p.z; yaw = p.yaw; h = p.y; } }
+    let h = y ?? this.level(x, z); if (!this.car && W.slot(x, z)?.data && !W.free(x, z, h, R + .04, true)) { const p = this.beside(x, z, yaw, h) ?? this.berth(x, z, yaw); if (p) { x = p.x; z = p.z; yaw = p.yaw; h = p.y; } }
     if (this.car && W.slot(x, z)?.data && !this.fits(x, z, h, yaw)) {
       const lane = this.berth(x, z, yaw);
       if (lane) { x = lane.x; z = lane.z; h = lane.y; yaw = lane.yaw; }
@@ -195,8 +195,9 @@ export class Ride {
   private beside(x: number, z: number, yaw: number, y: number, from = 0): Berth | null { const W = this.ctx.world; if (W.within(x, z, y)) return null; for (const r of [.4, .8, 1.2, 1.7, 2.3, 3, 4, 5.5]) if (r >= from) for (let k = 0; k < 12; k++) { const a = x + Math.sin(yaw + k * 2.618) * r, b = z - Math.cos(yaw + k * 2.618) * r; if (!W.free(a, b, y, R + .04, true)) continue; const h = W.ground(a, b, y).y, keep = this.y; this.y = h; let open = 0, to = yaw; for (let q = 0; q < 12; q++) { const u = yaw + (q % 2 ? 1 : -1) * Math.ceil(q / 2) * Math.PI / 6, m = this.reach(u, 4, a, b) - q * .1; if (m > open) { open = m; to = u; } } this.y = keep; if (open > 2.5) return { x: a, z: b, yaw: to, y: h + .3 }; } return null; }
   /** The nearest place in the lane of a street with room to stand and to ride off. */
   private berth(x: number, z: number, yaw: number): Berth | null {
-    const G = this.ctx.graph, W = this.ctx.world, seen = new Set<number>(), list: { d: number; s: number; e: (typeof G.edges)[0] }[] = []; for (let r = 0; r < 5 && list.length < 6; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; for (const k of G.around(x + i * 64, z + j * 64)) { const e = G.edges[k]; if (seen.has(k) || !e.ride || e.tunnel) continue; seen.add(k); const s = G.on(e, x, z); if (s.dist < 330) list.push({ d: s.dist, s: s.s, e }); } } list.sort((a, b) => a.d - b.d);
-    for (const q of list.slice(0, 14)) for (const o of [0, 4, -4, 9, -9, 15, -15, 24, -24, 36, -36, 50, -50]) { const s = q.s + o; if (s < Math.min(q.e.sa, q.e.len / 2) || s > Math.max(q.e.len - q.e.sb, q.e.len / 2)) continue; const p = G.along(q.e, s), a = Math.cos(Math.atan2(p.dx, -p.dz) - yaw) >= 0 || q.e.oneway ? 1 : -1; for (const way of q.e.oneway ? [a] : [a, -a]) for (const l of [1, .6, .2, -.2]) { const b = G.lane(q.e, s, way as 1 | -1, l), y = (q.e.bridge ? G.level(q.e, s) : W.height(b.x, b.z)) + .3; if (!inArea(b.x, b.z, 1)) continue; if (!W.slot(b.x, b.z)?.data) return { ...b, y }; let ok = true; for (const m of [0, -.8, .8, 1.8, 3, 4.4]) { const u = b.x + Math.sin(b.yaw) * m, v = b.z - Math.cos(b.yaw) * m; if (!W.free(u, v, y + .2, R + .1, true)) { ok = false; break; } } if (ok && (!this.car || this.fits(b.x, b.z, y, b.yaw))) return { ...b, y }; } }
+    const G = this.ctx.graph, W = this.ctx.world, seen = new Set<number>(), list: { d: number; s: number; e: (typeof G.edges)[0] }[] = [], roads = () => this.car ? list.filter(q => drivable(q.e)) : list; for (let r = 0; r < 5 && roads().length < 6; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; for (const k of G.around(x + i * 64, z + j * 64)) { const e = G.edges[k]; if (seen.has(k) || !e.ride || e.tunnel) continue; seen.add(k); const s = G.on(e, x, z); if (s.dist < 330) list.push({ d: s.dist, s: s.s, e }); } } list.sort((a, b) => a.d - b.d);
+    /* the car: only onto a street cars drive, if there is one near */ const car = roads();
+    for (const q of (car.length ? car : list).slice(0, 14)) for (const o of [0, 4, -4, 9, -9, 15, -15, 24, -24, 36, -36, 50, -50]) { const s = q.s + o; if (s < Math.min(q.e.sa, q.e.len / 2) || s > Math.max(q.e.len - q.e.sb, q.e.len / 2)) continue; const p = G.along(q.e, s), a = Math.cos(Math.atan2(p.dx, -p.dz) - yaw) >= 0 || q.e.oneway ? 1 : -1; for (const way of q.e.oneway ? [a] : [a, -a]) for (const l of [1, .6, .2, -.2]) { const b = G.lane(q.e, s, way as 1 | -1, l), y = (q.e.bridge ? G.level(q.e, s) : W.height(b.x, b.z)) + .3; if (!inArea(b.x, b.z, 1)) continue; if (!W.slot(b.x, b.z)?.data) return { ...b, y }; let ok = true; for (const m of [0, -.8, .8, 1.8, 3, 4.4]) { const u = b.x + Math.sin(b.yaw) * m, v = b.z - Math.cos(b.yaw) * m; if (!W.free(u, v, y + .2, R + .1, true)) { ok = false; break; } } if (ok && (!this.car || this.fits(b.x, b.z, y, b.yaw))) return { ...b, y }; } }
     return null;
   }
   /** Back onto the nearest street, in the lane, with room ahead. */

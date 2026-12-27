@@ -4,13 +4,13 @@ import { bytes, json } from '../../core/net'; import type { Ctx, Feature } from 
 import { begin, carry, given } from '../guide/given';
 import { MPH } from '../../core/ride';
 import { Driving } from './driving';
-import { showTicket } from './ticket';
+import { Docket, TOGETHER, showTicket, title as named } from './ticket';
 import { Emergency } from './emergency';
 import { SchoolBus } from './school-bus';
 import { busModel } from './bus-model';
 import { driverPanel } from './driver-panel';
 let controls: ReturnType<typeof driverPanel>;
-const driving = new Driving();
+const driving = new Driving(), docket = new Docket();
 let sign: HTMLElement;
 type State = 'ticket' | 'title' | 'fly' | 'ride' | 'map' | 'pause' | 'photo' | 'turn'; interface Title { progress(p: number): void; leave(quick?: boolean): void; hush?: (() => void) | null; none?: boolean; pressed: number; ac: AudioContext | null; up: boolean; turned: ((up: boolean) => void) | null }
 const W = window as any, asked = new URLSearchParams(location.search), plain = asked.has('shot') || asked.has('at') || asked.has('ll'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,7 +42,7 @@ const smooth = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * 
 function gaze() { flight = null; after = 0; ctx.cameraman = dt => { if (still()) return; after += Math.min(dt, .05); climb(LENGTH + after); hear(LENGTH + after, dt); const e = eyes(ctx), k = smooth((after - 1.5) / 1.9); if (after >= 3.4) { lens(0); ride(); return; } setPose(ctx, { ...e, yaw: VIEW.yaw + (near(e.yaw, VIEW.yaw) - VIEW.yaw) * k, pitch: VIEW.pitch + (e.pitch - VIEW.pitch) * k }); lens((1 + .06 * Math.min(1, after / 1.5)) * (1 - k)); }; }
 const ride = () => { setTimeout(tell, 500); ctx.cameraman = null;  after = 0; focus = null; flight = null; (ctx as any).hurry = false; rode = true; if (!settings.day && clock >= 0) clock = -1; ctx.ride.locked = false; go('ride'); hud.size(); if (W.scoot?.ready) air.stop(3); else ctx.on('ready', () => setTimeout(() => air.stop(3), 3000)); /* the wind stays until the city can be heard */ };
 /** Puts the rider down; once more when the real ground has come. */
-function put(p: Stand, look?: number) { place = p; ctx.ride.put(p.x, p.z, p.yaw); ctx.ride.lean = ctx.ride.pitch = 0; eye().tilt = -.12; eye().yaw = look === undefined ? 0 : Math.max(-1.25, Math.min(1.25, near(look, p.yaw) - p.yaw)); grounded = false; }
+function put(p: Stand, look?: number) { place = p; docket.clear(); hud?.said('ticket'); ctx.ride.put(p.x, p.z, p.yaw); ctx.ride.lean = ctx.ride.pitch = 0; eye().tilt = -.12; eye().yaw = look === undefined ? 0 : Math.max(-1.25, Math.min(1.25, near(look, p.yaw) - p.yaw)); grounded = false; }
 /** The streets around the landing place stand, and are on the graphics card (world.ts lets nothing stand before). Whatever else is still being made, cars at the other end of the street say, nobody waits for. */
 function ready() { const c = ctx as any, ok = c.here && ctx.world.settled(place.x, place.z, 300); if (ok && !grounded) { const y = eye().yaw; place = settle(ctx, place); ctx.ride.put(place.x, place.z, place.yaw); eye().yaw = y; grounded = true; } c.hurry = !ok && !!flight && !rode; return ok && grounded; }
 /** The last part of every flight: down along the street, from behind. */
@@ -87,7 +87,7 @@ function tell() { const p = told; told = null; if (!p || p.kind !== 'address' &&
 function travel(p: Pick) {
   if (!inArea(p.x, p.z, 1)) return;
   if (ctx.cab && (ctx.cab.inside || app)) { const a = app; ctx.emit('picked', p); hideMap(); ctx.cab.chosen(p, a); return; }
-  const from = poseOf(ctx), way = facing(ctx), at: Stand = p.free ? { x: p.x, z: p.z, yaw: (p.look ?? 0) * Math.PI / 180, s: 0, dir: 1, off: 0 } : stand(ctx, p.x, p.z, p.look === undefined ? undefined : p.look * Math.PI / 180, p.on, p.face ? 9 : 0), eyesTo = p.look !== undefined ? p.look * Math.PI / 180 : p.face && Math.hypot(p.face.x - at.x, p.face.z - at.z) < 90 ? Math.atan2(p.face.x - at.x, at.z - p.face.z) : undefined, s = map.screen(p.x, p.z); ctx.emit('picked', p); if (p.kind === 'scooter') ctx.emit('scooter', { x: p.x, z: p.z }); const land = () => { focus = null; put(at, eyesTo); told = p; go('fly'); if (draw) { ctx.render = draw; draw = null; } };
+  const from = poseOf(ctx), way = facing(ctx), at: Stand = stand(ctx, p.x, p.z, p.look === undefined ? undefined : p.look * Math.PI / 180, p.on, p.face ? 9 : 0, true), /* every pick, a place that is a square or a lookout too: in a lane of the nearest street cars drive */ eyesTo = p.look !== undefined ? p.look * Math.PI / 180 : p.face && Math.hypot(p.face.x - at.x, p.face.z - at.z) < 90 ? Math.atan2(p.face.x - at.x, at.z - p.face.z) : undefined, s = map.screen(p.x, p.z); if (!at.edge) return; /* no street anywhere near (the bay): the map stays open */ ctx.emit('picked', p); if (p.kind === 'scooter') ctx.emit('scooter', { x: p.x, z: p.z }); const land = () => { focus = null; put(at, eyesTo); told = p; go('fly'); if (draw) { ctx.render = draw; draw = null; } };
   if (calm) { cut(() => { land(); focus = at; }); setTimeout(() => map.hide({ ...s, r: 0 }), 440); return; } land(); setPose(ctx, from); map.hide({ ...s, r: 0 }); roofs ??= new Roofs(ctx); const D = Math.hypot(at.x - from.x, at.z - from.z), T = Math.min(9, 5 + Math.sqrt(D) / 24), ux = (at.x - from.x) / (D || 1), uz = (at.z - from.z) / (D || 1), hill = roofs.over(from.x, from.z, at.x, at.z), top = Math.max(from.y + 30, hill + 34, hill + Math.min(420, D * .075) + 30);
   flight = new Flight(ctx, { total: T, gate: T * .6, ready, done: ride, ease: .5, keys: (e, a) => { const w = Math.atan2(ux, -uz), left = D < 500 ? NEAR : FAR, k = down(e, T, left.map(s => [s, 38.9 * s ** 1.5, 12.4 * s ** 1.85, -.232 * s ** .6])), b = k[0], mx = a.x + (b.x - a.x) * .5, mz = a.z + (b.z - a.z) * .5, more = roofs!.over(mx + (b.x - mx) * .35, mz + (b.z - mz) * .35, b.x, b.z) + 12 - b.y, up = Math.cos(w - way) >= 0 ? 1 : -1, out = Math.min(30, D * .06) * up; /* over the roofs until the street lies below */ if (more > 0) { b.y += more; for (let q = 1; q < k.length; q++) k[q].y += more * Math.max(0, (left[q] - .6) / (left[0] - .6)) ** 1.6; } if (D < 90) return [{ t: T * .45, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, y: top, yaw: near(e.yaw, a.yaw), pitch: -.8 }, ...k]; return [{ t: T * .11, x: a.x + Math.sin(way) * out * .3, z: a.z - Math.cos(way) * out * .3, y: a.y + (top - a.y) * .3, yaw: near(w, a.yaw) * .4 + a.yaw * .6, pitch: a.pitch * .6 - .15 }, { t: T * .22, x: a.x + Math.sin(way) * out, z: a.z - Math.cos(way) * out, y: a.y + (top - a.y) * .72, yaw: near(w, a.yaw), pitch: -.42 }, { t: T * .46, x: mx, z: mz, y: top, yaw: near(w, a.yaw), pitch: -.4 }, ...k]; } }); ctx.cameraman = dt => { if (still()) return; if (!focus && flight && flight.t > T * .2) focus = at; flight?.frame(dt); };
 }
@@ -170,11 +170,14 @@ export const feature: Feature & Record<string, any> = {
   },
   step(dt, c) {
     if (state !== 'ride' || c.paused || c.cameraman) return;
+    // what happens within a few seconds goes on one ticket (ticket.ts Docket); meanwhile a line says what was noted
     const event = driving.step(dt, c);
-    if (!event) return;
-    hud.hush();
+    if (event && docket.add(event)) hud.say(`Training ticket · ${docket.noted.map(e => named(e.type)).join(' · ')}`, TOGETHER + 1, 'ticket');
+    const list = docket.step(dt);
+    if (!list) return;
+    hud.hush(); hud.said('ticket');
     go('ticket');
-    showTicket(root, event, () => { ctx.input.keys.clear(); go('ride'); });
+    showTicket(root, list, () => { ctx.input.keys.clear(); go('ride'); });
   },
   frame(dt) {
     const limit = ctx.ride.car && driving.limit;
