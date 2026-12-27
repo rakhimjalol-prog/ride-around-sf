@@ -19,6 +19,7 @@ This copy is the `main` branch of rakhimjalol-prog/ride-around-sf, imported as t
 
 ## The page and the game
 - Page to game: `{ type: 'mirai:hello' }`, posted to the game's origin until it answers.
+- Page to game, in the page's full screen: `{ type: 'mirai:insets', top, right, bottom, left }`, CSS pixels at each edge (the notch and round corners of a phone held sideways, the home bar, the page's own exit button); zeros outside it. The picture still fills the frame; `#ui` (all controls) is inset by them, less what the frame is told itself by `env(safe-area-inset-*)`, so they never count twice.
 - Game to page: `{ type: 'ride-sf:ready' }`, then `{ type: 'ride-sf:event', name, facts }` for each event (names and facts: `docs/count.md`). Events from before the hello wait, 200 at most.
 - "End ride": the page posts `{ type: 'mirai:end' }`; the game says what it says on `pagehide` (`ride_ended`, or `left:…`) and answers `{ type: 'ride-sf:bye' }`, and only then does the page take the frame away. The game is on another site than the page (vercel.app), so what the frame says as it is removed never arrives.
 - The game answers only these origins: www and the bare domain of miraitrafficschool.com, the Mirai site's `dev` branch on Vercel (`miraitraffic-05-git-dev-rakhimjalol-9896s-projects.vercel.app`, open only to members of its Vercel team), and localhost. Keep that list in `index.html` and `frame-ancestors` in `vercel.json` the same.
