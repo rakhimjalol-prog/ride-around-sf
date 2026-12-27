@@ -10,7 +10,7 @@ Inspired by [bikearoundnyc.com](https://bikearoundnyc.com) by [@anmoltukrel](htt
 
 ## Drive a car
 
-The car can exceed the displayed speed limit. **EST. MPH** marks an estimated limit. A [driving violation](docs/driving-rules.md#applying-the-list-to-this-game) pauses the game and shows a training ticket. Violations within 3 seconds of each other share one ticket, and the same violation is not ticketed again within 5 seconds of driving. Select **Resume driving** or press **Enter** to continue. Speeding tickets start at 5 mph over the limit. Slow to the limit to end a speeding episode.
+The car can exceed the displayed speed limit. **EST. MPH** marks an estimated limit. A [driving violation](docs/driving-rules.md#applying-the-list-to-this-game) turns the map at the top left into flashing police lights, and driving goes on. Click or tap the lights, or press **O**, to pause and see the training ticket: every kind of violation since the lights came on, each once. The lights stay for 30 seconds of driving; after that no violation is ticketed for 60 seconds. Select **Resume driving** or press **Enter** to continue. Speeding tickets start at 5 mph over the limit. Slow to the limit to end a speeding episode.
 
 Press **V** while stopped on the scooter to switch to a hatchback. If there is too little room, the game looks for a nearby lane. You can also start in the car by adding `?vehicle=car` to the game URL.
 
