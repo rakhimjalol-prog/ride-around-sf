@@ -6,18 +6,21 @@ import { lessons, type Practice } from './road-rules';
 export function driverPanel(ctx: Ctx, driving: Driving, root: HTMLElement) {
   const panel = document.createElement('div');
   panel.className = 'j-driver';
+  // With a keyboard the words and keys (.d-txt); on a touch screen (style.css, .j.touch) the pictures: the signals by the thumbs, Park over Back, lights and drills at the top
+  const icon = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   panel.innerHTML = `<div class="driver-bar">
-    <button data-key="KeyZ" title="Left signal (Z)" aria-label="Left signal">◀ Z</button>
-    <button data-key="KeyX" title="Right signal (X)" aria-label="Right signal">X ▶</button>
-    <button data-key="KeyH" title="Headlights (H)"></button>
-    <button data-key="KeyJ" title="Parking brake (J)">J Park</button>
-    <button data-key="KeyK" title="Practice scenarios (K)">Practice ▾</button>
+    <button class="d-signal" data-key="KeyZ" title="Left signal (Z)" aria-label="Left signal">${icon('<path d="M10.5 4.5 3 12l7.5 7.5V15.2H21V8.8H10.5Z"/>')}<span class="d-txt">◀ Z</span></button>
+    <button class="d-signal d-right" data-key="KeyX" title="Right signal (X)" aria-label="Right signal">${icon('<path d="M13.5 4.5 21 12l-7.5 7.5V15.2H3V8.8h10.5Z"/>')}<span class="d-txt">X ▶</span></button>
+    <button class="d-lights" data-key="KeyH" title="Headlights (H)">${icon('<path d="M13.5 5.5c4 0 7 2.9 7 6.5s-3 6.5-7 6.5c-1.4 0-2-1-2-6.5s.6-6.5 2-6.5Z"/><path d="M3.5 8.5h5M3.5 12h5M3.5 15.5h5"/>')}<span class="d-txt"></span><small></small></button>
+    <button class="d-park" data-key="KeyJ" title="Parking brake (J)" aria-label="Parking brake"><span class="d-txt">J Park</span><b>Park</b></button>
+    <button class="d-drills" data-key="KeyK" title="Practice scenarios (K)" aria-label="Practice scenarios">${icon('<path d="M12 3.5 7.2 19h9.6L12 3.5Z"/><path d="M4.5 19.5h15M9.4 12.2h5.2M8.3 15.8h7.4"/>')}<span class="d-txt">Practice ▾</span><small>Practice</small></button>
   </div><div class="driver-lessons" hidden></div>
   <button class="driver-note" data-key="KeyI" hidden></button>`;
   const [left,right,lights,park,choose] = panel.querySelectorAll('button');
+  const lightsText = lights.querySelector<HTMLElement>('.d-txt')!, lightsTag = lights.querySelector('small')!, parkText = park.querySelector<HTMLElement>('.d-txt')!;
   const menu = panel.querySelector<HTMLElement>('.driver-lessons')!;
   const hint = panel.querySelector<HTMLButtonElement>('.driver-note')!;
-  let info = '', until = 0;
+  let info = '', until = 0, inCar = false, touched = -1e9;
   // Share the page's audio context. Start the optional siren on a user gesture.
   let siren: OscillatorNode | undefined, gain: GainNode | undefined;
   let audio: AudioContext | undefined;
@@ -47,10 +50,16 @@ export function driverPanel(ctx: Ctx, driving: Driving, root: HTMLElement) {
     menu.append(button);
   }
   root.append(panel);
-  panel.addEventListener('pointerdown', e => e.stopPropagation());
+  // A touch acts when it lands: with the other thumb on Go, iOS makes no click of a second finger's tap
+  panel.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    const b = (e.target as HTMLElement).closest('button');
+    if (e.pointerType === 'mouse' || !b?.dataset.key) return;
+    e.preventDefault(); touched = performance.now(); press(b.dataset.key);
+  });
   panel.addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest('button');
-    if (b?.dataset.key) { press(b.dataset.key); b.blur(); }
+    if (b?.dataset.key && performance.now() - touched > 700) { press(b.dataset.key); b.blur(); }
     e.stopPropagation();
   });
   function press(code: string) {
@@ -80,6 +89,9 @@ export function driverPanel(ctx: Ctx, driving: Driving, root: HTMLElement) {
   function frame() {
     const r = ctx.ride, rules = driving.rules;
     panel.hidden = !r.car || !!ctx.foot?.on;
+    // .drive on the game's root: phones then hide the scooter's pads (style.css)
+    const game = root.parentElement, touch = !!game?.classList.contains('touch');
+    if (inCar !== !panel.hidden) { inCar = !panel.hidden; game?.classList.toggle('drive', inCar); }
     if (ctx.emergency?.active && !siren) dispatch();
     if (siren && gain) {
       if (panel.hidden || !ctx.emergency?.active && (rules.practice !== 'emergency' || ctx.emergency?.passed)) {
@@ -103,9 +115,12 @@ export function driverPanel(ctx: Ctx, driving: Driving, root: HTMLElement) {
       for (const button of menu.querySelectorAll('button'))
         button.setAttribute('aria-pressed', String(button.textContent === lessons[rules.practice]));
     }
-    set(lights,'H ' + (r.lights === 'auto' ? 'Auto' : r.lights === 'on' ? 'On' : 'Off'));
-    set(park,r.parked ? 'J Drive' : 'J Park');
-    const message = info && until>ctx.time ? info : rules.notice || (r.parked ? 'Parked · A / D turn wheels · J releases' : '');
+    const mode = r.lights === 'auto' ? 'Auto' : r.lights === 'on' ? 'On' : 'Off';
+    set(lightsText,'H ' + mode); set(lightsTag,mode);
+    if (lights.getAttribute('aria-label') !== 'Headlights: ' + mode) lights.setAttribute('aria-label','Headlights: ' + mode);
+    set(parkText,r.parked ? 'J Drive' : 'J Park'); park.setAttribute('aria-pressed',String(r.parked));
+    const notice = touch ? rules.notice.replace(' [I]',' · tap here') : rules.notice;
+    const message = info && until>ctx.time ? info : notice || (r.parked ? (touch ? 'Parked · tap Park to drive' : 'Parked · A / D turn wheels · J releases') : '');
     hint.hidden = !message || !menu.hidden;
     hint.classList.toggle('urgent',rules.mustReport || !!rules.alert);
     set(hint,message);
