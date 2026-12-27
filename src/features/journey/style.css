@@ -331,3 +331,56 @@ button.j-pad { background: rgba(23, 41, 44, .55); }
   .j-driver.cockpit button { padding: 8px; }
   .cockpit .driver-note, .cockpit .driver-lessons { margin-bottom: 6px; }
 }
+
+/* Touch screens in the car (.drive, set by driver-panel.ts). No Kick or Off (the scooter's), no record or phone button. The signals by the thumbs (left over steer, right over Go), Park over Back, lights and drills in the row at the top, the speed limit beside the speed. */
+.j.touch .j-bar .t-pad, .j.touch .j-bar .ph-call, .j.touch.drive .j-pad.kick, .j.touch.drive .j-pad.off { display: none; }
+.j-driver svg, .j-driver small, .j-driver .d-park b { display: none; }
+.j.touch .j-driver:not([hidden]), .j.touch .driver-bar { display: contents; }
+.j.touch .j-driver .d-txt { display: none; }
+.j.touch .driver-bar button { position: absolute; z-index: 1; display: grid; place-items: center; align-content: center; padding: 0; border-radius: 50%; background: rgba(23, 41, 44, .55); color: #fffaf0; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; transition: transform .12s, background .12s, color .12s; }
+.j.touch .driver-bar button:active { transform: scale(.94); }
+.j.touch .driver-bar button.active, .j.touch .driver-bar button[aria-pressed=true] { background: #ffcf70; color: #182522; }
+.j.touch .driver-bar svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.j.touch .d-signal, .j.touch .d-park { width: 56px; height: 56px; box-shadow: inset 0 0 0 2px rgba(255, 250, 240, .55); }
+.j.touch .d-signal svg { width: 30px; height: 30px; fill: currentColor; stroke: none; }
+.j.touch .d-signal { left: calc(env(safe-area-inset-left) + 60px); bottom: calc(env(safe-area-inset-bottom) + 126px); }
+.j.touch .d-signal.d-right { left: auto; right: calc(env(safe-area-inset-right) + 37px); }
+.j.touch .driver-bar .d-signal.active { animation: d-blink .76s steps(1) infinite; }
+@keyframes d-blink { 50% { background: rgba(23, 41, 44, .55); color: #ffcf70; } }
+.j.touch .d-park { right: calc(env(safe-area-inset-right) + 124px); bottom: calc(env(safe-area-inset-bottom) + 104px); }
+.j.touch .d-park b { display: block; font-size: 14px; font-weight: 700; }
+.j.touch .d-lights, .j.touch .d-drills { top: var(--t); width: 46px; height: 46px; background: rgba(23, 41, 44, .58); }
+.j.touch .d-lights svg, .j.touch .d-drills svg { width: 20px; height: 20px; }
+.j.touch .driver-bar small { display: block; margin-top: 1px; font-size: 8px; font-weight: 750; line-height: 1; letter-spacing: .03em; text-transform: uppercase; }
+.j.touch .d-drills { right: calc(var(--r) + 112px); }
+.j.touch .d-lights { right: calc(var(--r) + 168px); }
+.j.touch.drive .j-limit { top: calc(var(--t) + 58px); right: calc(var(--r) + 96px); }
+.j.touch.drive .j-where { max-width: calc(100vw - 360px); }
+/* the drills open under their button; what the car has to say stands at the foot of the screen, between the thumbs */
+.j.touch .driver-lessons { position: absolute; z-index: 2; top: calc(var(--t) + 54px); right: calc(var(--r) + 56px); width: 260px; margin: 0; pointer-events: auto; }
+.j.touch .driver-lessons button { padding: 10px 6px; }
+.j.touch .j-driver .driver-note { position: absolute; z-index: 1; left: 50%; bottom: var(--b); transform: translateX(-50%); width: max-content; max-width: min(300px, calc(100vw - 400px)); margin: 0; padding: 9px 12px; pointer-events: auto; }
+/* after a crash (no I on a touch screen): a button, at least a thumb high, that says what it does; brighter once the car stands and a tap counts */
+.j.touch .j-driver .driver-note.crash { display: grid; grid-template-columns: auto auto; column-gap: 10px; align-items: center; min-height: 52px; padding: 7px 16px 7px 12px; border-radius: 14px; text-align: left; box-shadow: inset 0 0 0 2px rgba(255, 250, 240, .7), 0 4px 16px #10212640; }
+.j.touch .driver-note.crash::before { content: none; }
+.j.touch .driver-note.crash svg { display: block; grid-row: span 2; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.j.touch .driver-note.crash b { font-size: 15px; line-height: 1.15; }
+.j.touch .driver-note.crash span { font-size: 12px; font-weight: 600; line-height: 1.2; opacity: .88; }
+.j.touch .j-driver .driver-note.crash:not(.ready) { opacity: .86; }
+.j.touch .j-driver .driver-note.crash.ready { background: #c23a22; animation: d-ready 1.2s ease-in-out infinite; }
+@keyframes d-ready { 50% { box-shadow: inset 0 0 0 2px #fffaf0, 0 0 0 7px rgba(255, 207, 112, .45); } }
+/* the small box the Mirai page shows while the phone stands upright: both signals over steer, lights and drills in a second column */
+@media (max-width: 480px) {
+  .j.touch .d-signal, .j.touch .d-park { width: 50px; height: 50px; }
+  .j.touch .d-signal svg { width: 27px; height: 27px; }
+  .j.touch .d-signal { left: calc(env(safe-area-inset-left) + 16px); bottom: calc(env(safe-area-inset-bottom) + 100px); }
+  .j.touch .d-signal.d-right { left: calc(env(safe-area-inset-left) + 74px); right: auto; }
+  .j.touch .d-park { right: calc(env(safe-area-inset-right) + 130px); bottom: calc(env(safe-area-inset-bottom) + 102px); }
+  .j.touch .d-lights, .j.touch .d-drills { right: calc(var(--r) + 52px); width: 44px; height: 44px; }
+  .j.touch .d-lights { top: calc(var(--t) + 52px); }
+  .j.touch.drive .j-limit { top: calc(var(--t) + 104px); right: var(--r); transform: scale(.8); transform-origin: top right; }
+  .j.touch.drive .j-where { max-width: calc(100vw - 250px); }
+  .j.touch .driver-lessons { top: calc(var(--t) + 52px); right: var(--r); width: min(260px, calc(100vw - var(--l) - var(--r))); }
+  .j.touch .j-driver .driver-note { left: calc(var(--l) + 96px); right: calc(var(--r) + 106px); bottom: auto; top: calc(var(--t) + 64px); transform: none; width: auto; max-width: none; }
+  .j.touch .j-driver .driver-note.crash { grid-template-columns: 1fr; text-align: center; min-height: 48px; padding: 6px 10px; } .j.touch .driver-note.crash svg { display: none; } .j.touch .driver-note.crash b { font-size: 13.5px; } .j.touch .driver-note.crash span { font-size: 11px; }
+}
