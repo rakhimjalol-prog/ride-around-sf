@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Ctx } from '../../core/types';
+import { tier } from '../../core/tiers';
 
 const frame = new THREE.MeshBasicMaterial({ color: 0x151a21 });
 const stem = new THREE.MeshBasicMaterial({ color: 0x22282e });
@@ -123,10 +124,12 @@ export class Mirrors {
     const now = performance.now();
     // At most one extra scene pass per frame. Give the reversing camera
     // priority, and skip the passenger mirror until it comes into view.
+    // Phones (low) refresh each mirror half as often: every pass is the city once more.
     let next: Lens | undefined, priority = 1;
+    const every = tier(ctx).mirror;
     for (const lens of this.lenses) {
       if (!lens.panel.visible || !this.frustum.intersectsObject(lens.glass)) continue;
-      const age = (now - lens.last) / (lens === this.backup ? 40 : 70);
+      const age = (now - lens.last) / (lens === this.backup ? every * 4 / 7 : every);
       if (age > priority) { next = lens; priority = age; }
     }
     if (!next) return;
