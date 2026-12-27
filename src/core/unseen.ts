@@ -72,7 +72,8 @@ export class Unseen extends (StandardDrawingPipeline as any) {
     r[0] = c; if (!c) return false; if (!this.one) return true; const g = o.geometry; g.drawRange.start = r[1]; g.drawRange.count = r[c * 2 - 1] + r[c * 2] - r[1]; return true;
   }
   isCulled(o: any, camera: Camera): boolean {
-    const mine = camera === this.ctx.camera; if ((mine || camera.userData.mirror) && o.material.userData?.shadowOnly) return true; if (super.isCulled(o, camera)) return true; const p = o.geometry.userData.parts as Parts | undefined; if (p) return !this.pick(o, p, mine); if (!mine || !this.on || !o.frustumCulled) return false;
+    // The car's mirrors stand within 2 m of the eye: what the eye cannot see from there (behind houses, too far, too small, the other detail of a tile), they cannot either
+    const mine = camera === this.ctx.camera || !!camera.userData.mirror; if (mine && o.material.userData?.shadowOnly) return true; if (super.isCulled(o, camera)) return true; const p = o.geometry.userData.parts as Parts | undefined; if (p) return !this.pick(o, p, mine); if (!mine || !this.on || !o.frustumCulled) return false;
     let k = this.known.get(o); const e = o.matrixWorld.elements; if (!k) this.known.set(o, k = { x: 1e9, y: 0, z: 0, g: null, box: null, stamp: -1, hidden: false }); if (k.g !== o.geometry || k.x !== e[12] || k.z !== e[14] || k.y !== e[13]) { k.g = o.geometry; k.x = e[12]; k.y = e[13]; k.z = e[14]; k.box = this.place(o); k.stamp = -1; }
     if (k.stamp !== this.version) { k.stamp = this.version; const b = k.box; k.hidden = !!b && (this.far(b, o.userData.reach ?? 1e9) || this.behind(b.min.x, b.min.z, b.max.x, b.max.z, b.max.y)); } if (k.hidden) this.stats.hidden++; else this.stats.drawn++; return k.hidden;
   }
