@@ -13,7 +13,7 @@ import { t, keepLang } from '../../core/lang';
 let controls: ReturnType<typeof driverPanel>;
 const driving = new Driving(), docket = new Docket();
 let sign: HTMLElement;
-type State = 'ticket' | 'title' | 'fly' | 'ride' | 'map' | 'pause' | 'photo' | 'turn'; interface Title { progress(p: number): void; leave(quick?: boolean): void; hush?: (() => void) | null; none?: boolean; pressed: number; ac: AudioContext | null; up: boolean; turned: ((up: boolean) => void) | null }
+type State = 'ticket' | 'title' | 'fly' | 'ride' | 'map' | 'pause' | 'photo' | 'turn'; interface Title { directRide?: boolean; progress(p: number): void; leave(quick?: boolean): void; hush?: (() => void) | null; none?: boolean; pressed: number; ac: AudioContext | null; up: boolean; turned: ((up: boolean) => void) | null }
 const W = window as any, asked = new URLSearchParams(location.search), plain = asked.has('shot') || asked.has('at') || asked.has('ll'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // as early as this file can: the title, unless index.html has put it there already
 if (!W.journeyTitle && !plain) { const s = document.createElement('script'); s.src = new URL('journey/early.js', document.baseURI).href; document.head.append(s); } const title = () => W.journeyTitle as Title | undefined;
@@ -21,7 +21,7 @@ if (![...document.fonts].some(f => /Commissioner/.test(f.family))) { const f = n
 /** Where the first ride starts: California Street below Powell, looking down to the bay, with the bridge at the end of the street. Here the morning sun falls between the houses on to the road; sixty metres further up it is in the shade until noon. */
 const START = { x: 2590, z: -2461.9, look: 81 * Math.PI / 180 }, /** Seconds of the whole flight in from the ocean, through the Golden Gate. */ LENGTH = 15.5,
   /** What everybody gets: the fog opens high over Nob Hill, and down it goes. Seconds; how long the title's dive into the fog takes at least (ms, early.js). */ DROP = 4.5, DIVE = 3850,
-  /** "Fly in again" asks for the whole flight. On a line so slow that the first look at the city took longer than this (ms), everybody gets it, rather than standing in the air. */ TOUR = (() => { try { const k = 'ridearoundsf-tour', v = sessionStorage.getItem(k); sessionStorage.removeItem(k); return !!v; } catch { return false; } })(), PATIENCE = 9000;
+  /** "Fly in again" asks for the whole flight. On a line so slow that the first look at the city took longer than this (ms), everybody gets it, rather than standing in the air. */ TOUR = (() => { try { const k = 'ridearoundsf-tour', v = sessionStorage.getItem(k); sessionStorage.removeItem(k); return !!v; } catch { return false; } })(), PATIENCE = 9000, directRide = !!title()?.directRide && !TOUR;
 /** The hours, the sounds and the last way down count in seconds of the whole flight; the short one comes in here. */ let skipped = LENGTH - DROP;
 /** The flight comes in with the sunrise, and the sun climbs as it goes: [seconds of flying, hour]. At nine it first reaches into California Street; before that the street lies in flat shade. From then on the day goes by while you ride, round and round: [seconds of riding, hour]. The best of the light longest, sunset after a quarter of an hour, then the lit city, a short late night and the next sunrise. An hour chosen by hand stays. */
 const RISE = [[0, 7.25], [5, 7.3], [9.4, 7.7], [LENGTH, 8.85], [LENGTH + 4, 9]], DAY = [[0, 9], [120, 9.9], [420, 13], [660, 16.5], [840, 18.1], [960, 18.8], [1080, 19.25], [1170, 19.6], [1230, 20.6], [1500, 23], [1590, 30], [1680, 31.25], [1770, 33]], ROUND = DAY[DAY.length - 1][0]; let clock = -1, mine = false;
@@ -49,6 +49,12 @@ function ready() { const c = ctx as any, ok = c.here && ctx.world.settled(place.
 /** The last part of every flight: down along the street, from behind. */
 function down(end: { x: number; y: number; z: number; pitch: number }, T: number, steps: [number, number, number, number][]): Key[] { return steps.map(([left, d, up, pitch]) => { const b = behind(ctx, place, d), g = ctx.world.height(b.x, b.z); return { t: T - left, x: b.x, z: b.z, y: Math.max(end.y + up, g + up * .55 + 3, b.past ? (roofs ??= new Roofs(ctx)).over(b.x, b.z, b.x + Math.sin(b.yaw) * b.past, b.z - Math.cos(b.yaw) * b.past) + 7 : 0), yaw: b.yaw, pitch }; }); }
 function open() {
+  // Keep loading behind the title, with the camera at the starting street so its tiles come first.
+  if (directRide) {
+    go('fly');
+    ctx.cameraman = dt => { if (!still()) { eyes(ctx); hold(dt); } };
+    return;
+  }
   const look = (x: number, y: number, z: number, tx: number, ty: number, tz: number) => ({ x, y, z, yaw: Math.atan2(tx - x, -(tz - z)), pitch: Math.atan2(ty - y, Math.hypot(tx - x, tz - z)) }), a = look(-6350, 352, -6060, -3300, 235, -5180), to = carry(START, given ? place : { ...START, yaw: START.look, s: 0, dir: 1, off: 0 }, given ? ctx.world.height(place.x, place.z) - ctx.world.height(START.x, START.z) : 0), b = to.pose(look(1290, 452, -2262, 3600, 40, -2660)); setPose(ctx, TOUR ? a : b); go('fly'); fly = whole => {
   (ctx as any).tour = TOUR; // on a slow line the landmarks at the other end of the city (33 tiles) must not come before the streets
   skipped = whole ? 0 : LENGTH - DROP; setPose(ctx, whole ? a : b); if (whole && !TOUR && clock === 0) { mine = true; ctx.emit('daytime', { hour: RISE[0][1], now: true }); mine = false; }
@@ -61,6 +67,15 @@ let fly = (_whole: boolean) => {};
 /** The title stays until somebody has pressed its button; then it dives into the fog at once (early.js). The fog opens after the logos have been shown and the bay and the distant city are here and the graphics card has them (main.ts loads them first), or fifteen seconds have gone by. The city around the landing place comes meanwhile and while we fly; the flight waits for its ground on the way. Nothing on the way cuts it short: too many did that by accident and never saw it. */
 function hold(dt: number) {
   const c = ctx as any, T = title(), on = !T || T.none || !!T.pressed, now = performance.now(); waited ||= now; steady = c.flyable && c.sent() && dt ? steady + 1 : 0; if (steady > 1 || now - waited > 15000) there ||= now; T?.progress(c.flyable ? Math.min(1, .8 + steady * .1) : .55);
+  if (directRide) {
+    if (begun || !on || T?.up || !c.here) return;
+    begun = 3;
+    c.start = { idle: T && there ? Math.max(0, T.pressed - there) / 1000 : 0 };
+    c.emit('start');
+    c.titled = false;
+    cut();
+    return;
+  }
   if (c.here || TOUR && c.flyable) void air.load(new URL('sound/', document.baseURI).href); if (T?.pressed && T.ac) { if (!air.on) { air.start(T.ac, settings.volume); T.hush?.(); } air.fly(Math.min(1.9, (now - T.pressed) / 1000), 260, 90, LENGTH); } if (begun || !there || !on || T?.up || T && !T.none && now - T.pressed < (calm ? 3000 : DIVE)) return;
   begun = 1; c.start = { idle: T ? Math.max(0, T.pressed - there) / 1000 : 0 }; c.emit('start'); if (calm) { begun = 3; c.titled = false; cut(); return; } c.curtain = c.titled = false; fly(TOUR || !given && !c.here && there > PATIENCE); T?.leave(); begun = 2;
 }
@@ -173,7 +188,7 @@ export const feature: Feature & Record<string, any> = {
       }
       scooters = points.subarray(0, n); hud.repaint(); }).catch(e => console.error('journey: no scooters', e)); json(new URL('journey/places.json', document.baseURI)).then(l => { places = l.filter((p: Place) => inArea(p.x, p.z, 1)); }).catch(e => console.error('journey: no places', e)); Promise.all([carto.ready, finds.ready]).then(() => hud.repaint());
     c.on('resize', () => { hud.size(); map.resize(); }); c.on('daytime', () => { if (!mine) clock = -1; }); keys(); Object.assign(feature, { go, travel, veil, riding, scooter, road, showMap, hideMap, snap, unsnap, stop, resume, land, places: () => places, hud, map, finds, photo, pause, board, carto, over: top, stand: (x: number, z: number, l?: number) => stand(c, x, z, l), behind: (p: Stand, d: number) => behind(c, p, d) }); Object.defineProperties(feature, { state: { get: () => state }, flight: { get: () => flight }, begun: { get: () => begun }, /** Seconds of the day that have gone by, for tests. */ clock: { get: () => clock, set: (v: number) => { clock = v; } } });
-    document.addEventListener('visibilitychange', () => { if (state === 'fly') air.hush(document.hidden); }); const T = title(); if (T) T.turned = turned; if (plain) { c.input.enabled = true; go('ride'); if (T?.up) turned(true); return; } if (!asked.has('hour')) { mine = true; c.emit('daytime', { hour: calm ? DAY[0][1] : at(RISE, TOUR ? 0 : skipped), now: true }); mine = false; clock = 0; } put(begin(c) ?? stand(c, START.x, START.z, START.look)); focus = place; open();
+    document.addEventListener('visibilitychange', () => { if (state === 'fly') air.hush(document.hidden); }); const T = title(); if (T) T.turned = turned; if (plain) { c.input.enabled = true; go('ride'); if (T?.up) turned(true); return; } if (!asked.has('hour')) { mine = true; c.emit('daytime', { hour: calm || directRide ? DAY[0][1] : at(RISE, TOUR ? 0 : skipped), now: true }); mine = false; clock = 0; } put(begin(c) ?? stand(c, START.x, START.z, START.look)); focus = place; open();
   },
   step(dt, c) {
     if (state !== 'ride' || c.paused || c.cameraman) return;

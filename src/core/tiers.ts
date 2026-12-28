@@ -21,12 +21,21 @@ export const TIERS: Record<Quality, Tier> = {
   low: { sharp: .62, least: .45, pixels: .5e6, radius: { near: 60, mid: 600 }, houses: 42, trees: { near: 9, nearBand: 3, light: 21, lightBand: 5, shadow: 12 }, under: false, cars: [13, 42, 120, 380], carShade: 40, traffic: 36, people: 60, near: 5, middling: 20, things: .55, shops: 0,
     shade: { size: 1024, half: [20, 150], ahead: [.6, .3], each: [1, 10], taps: 4 }, fog: 4, ao: false, bloom: false, parked: 130, far: .3, hills: [4, 2], marks: .4, twice: false, peopleShade: 18, piers: 1300, plain: true, speck: 5, masts: 1000, mirror: 140 }
 };
+// Phones and tablets share low's small textures. Keep traffic, people and road signs at low's density.
+export function mobileTier() {
+  const l = TIERS.low;
+  Object.assign(l, {
+    pixels: 340000, sharp: .52, least: .38, radius: { near: 48, mid: 420 },
+    houses: 32, trees: { ...l.trees, light: 16, shadow: 9 }, far: .2, parked: 90,
+    shade: { ...l.shade, size: 768, each: [1, 15] }, carShade: 28, peopleShade: 12, mirror: 180
+  } satisfies Partial<Tier>);
+}
 /** `low` with less of everything that fills the graphics card's memory: for a machine whose card gave up although it was on `low` already. Before, it came back with the same picture and could fail again on the same spot. The card's failure is remembered for two weeks (`?spare` tries it). */
 const NOTE = 'ridearoundsf-spare', KEEP = 14 * 864e5; export const spare = { on: false };
 export function weak() { try { localStorage.setItem(NOTE, String(Date.now())); } catch { /* private windows */ } }
 export function sparing(params: URLSearchParams) {
   let at = 0; try { at = Number(localStorage.getItem(NOTE)) || 0; } catch { /* private windows */ } if (!params.has('spare') && !(Date.now() - at < KEEP)) return; const l = TIERS.low; spare.on = true;
-  Object.assign(l, { pixels: .36e6, sharp: .55, radius: { near: 50, mid: 400 }, houses: 30, carShade: 25, traffic: 20, people: 28, near: 3, middling: 13, things: .4, shade: { ...l.shade, size: 768 }, fog: 3, parked: 80, far: .2, marks: .3, peopleShade: 10, piers: 900, speck: 7, masts: 600 } satisfies Partial<Tier>);
+  Object.assign(l, { pixels: Math.min(l.pixels, .36e6), sharp: Math.min(l.sharp, .55), radius: { near: Math.min(l.radius.near, 50), mid: 400 }, houses: 30, carShade: 25, traffic: 20, people: 28, near: 3, middling: 13, things: .4, shade: { ...l.shade, size: 768 }, fog: 3, parked: 80, far: .2, marks: .3, peopleShade: 10, piers: 900, speck: 7, masts: 600 } satisfies Partial<Tier>);
 }
 /** What each picture has by itself; what the player has set by hand (core/settings.ts) goes over all three. Call it when one of those changes, then tell 'quality'. */ export const BARE = {} as Record<Quality, Tier>;
 export function suit() { const all = Object.keys(TIERS) as Quality[], s = settings; for (const q of all) BARE[q] ??= { ...TIERS[q] }; for (const q of all) { const b = BARE[q]; Object.assign(TIERS[q], { people: Math.round(b.people * s.people), traffic: Math.round(b.traffic * s.traffic), shade: s.shadows ? BARE[s.shadows].shade : b.shade }); } }
