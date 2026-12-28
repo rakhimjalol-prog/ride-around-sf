@@ -18,6 +18,13 @@ try {
       if (tablet) Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 });
     }, device === 'iPad');
     const portrait = width < height;
+    // A slow scooter download must never hold up a car start or allow an invisible scooter.
+    const delayed = device === 'iPhone' && !portrait;
+    let resume;
+    if (delayed) {
+      const gate = new Promise(resolve => { resume = resolve; });
+      await page.route('**/rider/scooter.bin', async route => { await gate; await route.continue(); });
+    }
     if (portrait) {
       // Mirror Mirai's fullscreen exit strip. Only controls should be inset.
       await page.route(server.url + 'host', route => route.fulfill({ contentType: 'text/html', body: `
@@ -47,8 +54,14 @@ try {
     assert.ok(Math.abs(pixels - (mobile ? 340000 : 500000)) < 2000);
     if (mobile) {
       assert.ok(await game.evaluate(() => scoot.ctx.camera.position.y < 200 && scoot.ctx.quality === 'low'));
-      await game.waitForFunction(() => !scoot.ctx.cameraman && scoot.ctx.ride.car, null, { timeout: 30000 });
     } else assert.ok(await game.evaluate(() => scoot.ctx.camera.position.y > 200));
+    await game.waitForFunction(() => !scoot.ctx.cameraman && scoot.ctx.ride.car, null, { timeout: 30000 });
+    if (delayed) {
+      assert.ok(await game.evaluate(() => scoot.ctx.ride.scooterPending && !scoot.ctx.ride.switchVehicle()));
+      resume();
+      await game.waitForFunction(() => !scoot.ctx.ride.scooterPending);
+      assert.ok(await game.evaluate(() => scoot.ctx.ride.switchVehicle() && !scoot.ctx.ride.car));
+    }
     if (portrait) {
       await game.waitForFunction(() => !document.querySelector('#jt'));
       assert.equal(await game.evaluate(() => document.querySelector('.j-fog').classList.contains('on')), false);
@@ -72,4 +85,11 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
   }
+  // Explicit scooter starts still need the model before the first ride.
+  const scooter = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true, userAgent: 'Android Mobile' });
+  await scooter.goto(server.url + '?webgl&vehicle=scooter');
+  await scooter.waitForFunction(() => window.scoot?.ctx.start && !scoot.ctx.cameraman);
+  assert.ok(await scooter.evaluate(() => !scoot.ctx.ride.car && !scoot.ctx.ride.scooterPending &&
+    !!scoot.features.find(f => f.name === 'rider')?.scooter && !scoot.error));
+  await scooter.close();
 } finally { await browser.close(); server.close(); }

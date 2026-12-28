@@ -1,4 +1,20 @@
 # Speed: no stutters, short wait
+
+## Mirai car startup, 27 Dec 2026
+
+The first downloads begin alongside the main module. Car starts fetch the rider and scooter after the street is ready. Switching to the scooter waits for its model. An explicit `?vehicle=scooter` still loads it with the street. Mobile goes straight to the street, and the normal desktop introduction now has a 1.5 s minimum followed by a 3.3 s descent that slows while the street loads. “Fly in again” keeps the full route.
+
+Median seconds from pressing Start to driving in three cold Chrome WebGL runs per profile. Pressed one second after opening. These are local simulations. Some desktop runs logged HTTP/2 errors from the test server, so treat the timings as estimates.
+
+| Profile | PR #11 | Revised |
+|---|---:|---:|
+| Phone, 844 × 390 | 4.47 | 4.24 |
+| Desktop, 1440 × 810 | 10.39 | 9.57 |
+
+Run `node tools/load.mjs --dist dist --phone --size 844x390 --press 1000 --mbit 40 --ms 40 --runs 3 --param webgl=1` against a production build. For desktop omit `--phone` and use `--size 1440x810`. Take the median of the three individual `fromThePress.ride` values.
+
+## Earlier benchmarks
+
 Production build, 1440x810, full quality, 21 Dec 2026, on a busy machine (16 cores, load 12 to 50). Rides: mean of six routes, 45 s each. Loading: empty cache, 25 Mbit/s, 40 ms, middle of 3. "Before" is the state before this round, so fewer draws and less work for the graphics card are partly core/unseen.ts, core/parts.ts and the lighter shaders.
 
 | | before | after | | before | after |

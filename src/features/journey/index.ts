@@ -20,7 +20,7 @@ if (!W.journeyTitle && !plain) { const s = document.createElement('script'); s.s
 if (![...document.fonts].some(f => /Commissioner/.test(f.family))) { const f = new FontFace('Commissioner', `url(${new URL('journey/commissioner.woff2', document.baseURI).href})`, { weight: '300 800' }); document.fonts.add(f); f.load().catch(e => console.error('journey: no typeface', e)); }
 /** Where the first ride starts: California Street below Powell, looking down to the bay, with the bridge at the end of the street. Here the morning sun falls between the houses on to the road; sixty metres further up it is in the shade until noon. */
 const START = { x: 2590, z: -2461.9, look: 81 * Math.PI / 180 }, /** Seconds of the whole flight in from the ocean, through the Golden Gate. */ LENGTH = 15.5,
-  /** What everybody gets: the fog opens high over Nob Hill, and down it goes. Seconds; how long the title's dive into the fog takes at least (ms, early.js). */ DROP = 4.5, DIVE = 3850,
+  /** What everybody gets: the fog opens high over Nob Hill, and down it goes. Seconds; how long the title's dive into the fog takes at least (ms, early.js). */ DROP = 3.3, DIVE = 1500, PACE = DROP / 4.5,
   /** "Fly in again" asks for the whole flight. On a line so slow that the first look at the city took longer than this (ms), everybody gets it, rather than standing in the air. */ TOUR = (() => { try { const k = 'ridearoundsf-tour', v = sessionStorage.getItem(k); sessionStorage.removeItem(k); return !!v; } catch { return false; } })(), PATIENCE = 9000, directRide = !!title()?.directRide && !TOUR;
 /** The hours, the sounds and the last way down count in seconds of the whole flight; the short one comes in here. */ let skipped = LENGTH - DROP;
 /** The flight comes in with the sunrise, and the sun climbs as it goes: [seconds of flying, hour]. At nine it first reaches into California Street; before that the street lies in flat shade. From then on the day goes by while you ride, round and round: [seconds of riding, hour]. The best of the light longest, sunset after a quarter of an hour, then the lit city, a short late night and the next sunrise. An hour chosen by hand stays. */
@@ -58,7 +58,7 @@ function open() {
   const look = (x: number, y: number, z: number, tx: number, ty: number, tz: number) => ({ x, y, z, yaw: Math.atan2(tx - x, -(tz - z)), pitch: Math.atan2(ty - y, Math.hypot(tx - x, tz - z)) }), a = look(-6350, 352, -6060, -3300, 235, -5180), to = carry(START, given ? place : { ...START, yaw: START.look, s: 0, dir: 1, off: 0 }, given ? ctx.world.height(place.x, place.z) - ctx.world.height(START.x, START.z) : 0), b = to.pose(look(1290, 452, -2262, 3600, 40, -2660)); setPose(ctx, TOUR ? a : b); go('fly'); fly = whole => {
   (ctx as any).tour = TOUR; // on a slow line the landmarks at the other end of the city (33 tiles) must not come before the streets
   skipped = whole ? 0 : LENGTH - DROP; setPose(ctx, whole ? a : b); if (whole && !TOUR && clock === 0) { mine = true; ctx.emit('daytime', { hour: RISE[0][1], now: true }); mine = false; }
-  if (!whole) { flight = new Flight(ctx, { total: DROP, v0: to.speed([190, -26, -28]), gate: 2.1, ready, rest: () => (ctx as any).here ? 0 : (there * 2.05 - performance.now()) / 1000 /* the streets take about as long again as all before, on the same line and the same machine */, done: ride, keys: e => down(e, DROP, [[2.35, 330, 92, -.27], [1.45, 138, 36, -.25], [.74, 40, 10, -.17]]) }); return; }
+  if (!whole) { flight = new Flight(ctx, { total: DROP, v0: to.speed([190 / PACE, -26 / PACE, -28 / PACE]), gate: 2.1 * PACE, ready, rest: () => (ctx as any).here ? 0 : (there * 2.05 - performance.now()) / 1000 /* the streets take about as long again as all before, on the same line and the same machine */, done: ride, keys: e => down(e, DROP, [[2.35 * PACE, 330, 92, -.27], [1.45 * PACE, 138, 36, -.25], [.74 * PACE, 40, 10, -.17]]) }); return; }
   // past the gate between the towers, over the Marina and Russian Hill, round Nob Hill and down California Street
   flight = new Flight(ctx, { total: LENGTH, v0: [560, -14, 90], gate: 9.4, ready, haste: TOUR ? 1 : 1.6, done: TOUR ? gaze : ride, end: TOUR ? () => ({ ...eyes(ctx), ...VIEW }) : undefined, keys: e => [{ t: 3.7, ...look(-3560, 208, -5210, 900, 60, -3500) }, { t: 6.6, ...look(-1250, 184, -4480, 1900, 60, -3050) }, { t: 9.1, ...look(560, 222, -3180, 2700, 90, -2600) }, ...down(e, LENGTH, [[4.35, 690, 138, -.2], [2.95, 330, 84, -.25], [1.85, 138, 33, -.24], [.95, 40, 9, -.17]])] }); };
   ctx.cameraman = dt => { if (still()) return; if (begun < 2) { hold(dt); setPose(ctx, TOUR ? a : b); return; } const f = flight; f?.frame(dt); if (f) { climb(skipped + f.t); hear(skipped + f.t, dt); } if (f && !f.over && TOUR) lens(smooth((f.t - LENGTH + 2.1) / 2.1)); };
@@ -77,7 +77,7 @@ function hold(dt: number) {
     waitForStreet(now, () => T?.leave(true));
     return;
   }
-  if (c.here || TOUR && c.flyable) void air.load(new URL('sound/', document.baseURI).href); if (T?.pressed && T.ac) { if (!air.on) { air.start(T.ac, settings.volume); T.hush?.(); } air.fly(Math.min(1.9, (now - T.pressed) / 1000), 260, 90, LENGTH); } if (begun || !there || !on || T?.up || T && !T.none && now - T.pressed < (calm ? 3000 : DIVE)) return;
+  if (c.here || TOUR && c.flyable) void air.load(new URL('sound/', document.baseURI).href); if (T?.pressed && T.ac) { if (!air.on) { air.start(T.ac, settings.volume); T.hush?.(); } air.fly(Math.min(1.9, (now - T.pressed) / 1000), 260, 90, LENGTH); } if (begun || !there || !on || T?.up || T && !T.none && now - T.pressed < (calm ? 0 : DIVE)) return;
   begun = 1; c.start = { idle: T ? Math.max(0, T.pressed - there) / 1000 : 0 }; c.emit('start'); if (calm) { begun = 3; c.titled = false; cut(); return; } c.curtain = c.titled = false; fly(TOUR || !given && !c.here && there > PATIENCE); T?.leave(); begun = 2;
 }
 /** For tools that want to be on the street soon. */
@@ -140,6 +140,7 @@ function hideMap() { if (state !== 'map') return; app = ''; if (draw) { ctx.rend
 /** E: off the scooter, or onto the one beside you. */
 function vehicle() {
   if (state !== 'ride' || ctx.cab?.inside) return;
+  if (ctx.ride.car && ctx.ride.scooterPending) { hud.say(t('The scooter is still on its way'), 3); return; }
   if (!ctx.ride.switchVehicle()) { hud.say(t('Stop on a clear street while riding to switch vehicles'), 3); return; }
   hud.used(ctx.ride.car ? 'vehicle' : 'scooter');
   hud.say(ctx.ride.car ? `${t('Hatchback')} · ${t('V to switch back when stopped')}` : `${t('Scooter')} · ${t('E to walk')}`, 3);
