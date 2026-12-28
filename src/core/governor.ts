@@ -1,7 +1,7 @@
 /** Keeps the ride smooth: looks at how long pictures take while one rides, draws fewer pixels when they take too long, less of the city when that is not enough, and goes back up with patience. See docs/quality.md.
  *  A slow card is told from a machine that is busy with something else: only what the card itself has shown to be too much is remembered, for a day; everything else is taken back within seconds (`owed`).
  *  It leaves alone what the player has picked (`?q=`, the pause menu) and what tools photograph (robots; `?auto` lets it work there too). `?burn=2` draws twice as many pixels each way, to play a slow machine. */
-import type { Ctx } from './types'; import { lost } from './lost'; import { Shed } from './shed'; import { Slim } from './slim'; import { settings } from './settings'; import { spare, TIERS, weak, type Quality } from './tiers';
+import type { Ctx } from './types'; import { lost } from './lost'; import { Shed } from './shed'; import { Slim } from './slim'; import { settings } from './settings'; import { TIERS, weak, type Quality } from './tiers';
 const NOTE = 'ridearoundsf-auto', ORDER: Quality[] = ['high', 'mid', 'low'], /** What a whole picture of each tier costs beside `high` (tools/cost.mjs), and the part of it that does not shrink with the pixels. */ COST = { high: 1, mid: .5, low: .24 }, FIXED = { high: .35, mid: .4, low: .45 };
 /** ms: more than this for a picture is too slow (51 a second; on phones and tablets 56, where one picture in ten that comes twice already shows as stutter, and fewer pixels do not); a card that works so long has no room for the next picture; up to this much it may be given. */ const SLOW = 19.5, EVEN = 17.7, FULL = 12.5;
 /** ms a tier below the guess is remembered. */ const KEEP = 864e5, RANK = { high: 0, mid: 1, low: 2 };
@@ -30,10 +30,14 @@ export class Governor {
   get rung() { return this.ladder[this.at]; }
   get burn() { return this.load; } set burn(n: number) { this.load = n; this.next = this.at; }
   private build() {
-    this.ladder = []; this.lid.at = -1; for (const q of ORDER) { const t = TIERS[q], usual = this.usual(q), top = this.from.small && q === 'low' && !spare.on ? 1 : usual, low = Math.min(usual, Math.max(t.least, t.least / t.sharp * usual)), n = Math.max(1, Math.round(Math.log(top / low) / .08)); for (let k = 0; k <= n; k++) { const share = top * (low / top) ** (k / n); this.ladder.push({ q, share, cost: COST[q] * (FIXED[q] + (1 - FIXED[q]) * (share / t.sharp) ** 2) }); } }
+    this.ladder = []; this.lid.at = -1; for (const q of ORDER) { const t = TIERS[q], top = this.usual(q), low = Math.min(top, Math.max(t.least, t.least / t.sharp * top)), n = Math.max(1, Math.round(Math.log(top / low) / .08)); for (let k = 0; k <= n; k++) { const share = top * (low / top) ** (k / n); this.ladder.push({ q, share, cost: COST[q] * (FIXED[q] + (1 - FIXED[q]) * (share / t.sharp) ** 2) }); } }
   }
   /** The share of the pixels a tier begins with. */
-  private usual(q: Quality) { const t = TIERS[q]; return Math.min(1, Math.max(t.sharp, Math.sqrt(t.pixels / (innerWidth * innerHeight * this.whole ** 2)))); }
+  private usual(q: Quality) {
+    const t = TIERS[q], budget = Math.sqrt(t.pixels / (innerWidth * innerHeight * this.whole ** 2));
+    // On large tablets limit the render target too. Leave enough resolution to read the street.
+    if (this.from.small && q === 'low') return Math.min(1, Math.max(t.least, budget));
+    return Math.min(1, Math.max(t.sharp, budget)); }
   /** ms: what a picture may take; `goal` lies higher while nothing helps, as with a phone that saves its battery. */
   private get aim() { return this.from.small ? EVEN : SLOW; }
   /** The best rung it may climb to. */

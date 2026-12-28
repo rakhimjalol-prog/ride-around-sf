@@ -7,13 +7,16 @@
   if (window.journeyTitle) return;
   /** In the player's language (index.html, ?lang=). */ var S = window.rsfSay || function (s) { return s; };
   var q = new URLSearchParams(location.search), base = document.currentScript && document.currentScript.src ? new URL('.', document.currentScript.src).href : 'journey/', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Match the graphics governor, including iPads that identify as Macs. Keep the requested replay.
+  var directRide = /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || '');
+  try { if (sessionStorage.getItem('ridearoundsf-tour')) directRide = false; } catch (e) { /* private windows */ }
   var robot = navigator.webdriver && !q.has('gate'), none = q.has('shot') || q.has('at') || q.has('ll'), D = document, E = D.documentElement, standing = !none, asked = false, was = false;
   // ---- phones are held sideways
   var phone = !robot && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600, tall = matchMedia('(orientation: portrait)'), turns = !!(D.fullscreenEnabled && E.requestFullscreen && screen.orientation && screen.orientation.lock);
   /** Fills the screen and turns it, where a page may do that (Android). Only inside a tap. */
   function wide() { var end = function () { setTimeout(function () { asked = true; rule(); }, 700); }; E.requestFullscreen({ navigationUI: 'hide' }).then(function () { return screen.orientation.lock('landscape'); }).then(end, end); }
   function rule() { var up = T.up = phone && tall.matches && !T.upright; if (up !== was) { was = up; if (T.turned) T.turned(up); } var show = up && !(standing && turns && !asked); if (show && !jr) turnPage(); if (jr) { jr.className = (show ? 'on' : '') + (standing ? ' clear' : ''); } E.classList.toggle('jr', show); if (T.el) T.el.classList.toggle('turn', show); }
-  var jr = null, T = window.journeyTitle = { progress: function () {}, leave: function () {}, hush: null, none: none, pressed: 0, ac: null, up: false, upright: false, turned: null, rule: rule, allow: function () { T.upright = true; rule(); } };
+  var jr = null, T = window.journeyTitle = { directRide: directRide, progress: function () {}, leave: function () {}, hush: null, none: none, pressed: 0, ac: null, up: false, upright: false, turned: null, rule: rule, allow: function () { T.upright = true; rule(); } };
   function turnPage() {
     var c = D.createElement('style'); c.textContent = '#jr{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:0 28px;text-align:center;color:#17292c;background:linear-gradient(#8fa9b4 0%,#b9c4c2 34%,#e6d5bd 66%,#f3dcb9 100%);font:500 17px/1.4 Commissioner,system-ui,sans-serif;touch-action:manipulation}#jr.on{display:flex}#jr.clear{background:none;justify-content:flex-start;gap:min(26px,3vh);padding-top:calc(18.5vh + 27vw)}' +
       '#jr i{display:block;width:46px;height:84px;border:4px solid #17292c;border-radius:11px;box-sizing:border-box;position:relative;margin:4px 0;' + (calm ? 'transform:rotate(90deg)' : 'animation:jrt 2.8s cubic-bezier(.6,0,.2,1) infinite') + '}#jr i::after{content:"";position:absolute;left:50%;bottom:5px;width:14px;height:3px;margin-left:-7px;border-radius:2px;background:#17292c}@keyframes jrt{0%,22%{transform:none}58%,92%{transform:rotate(90deg)}100%{transform:none}}' +
@@ -67,7 +70,7 @@
   function press() {
     if (T.pressed) return; T.pressed = performance.now(); if (T.el) { T.el.classList.add('dive'); T.el.querySelector('button').disabled = true; } rule(); if (robot) return;
     // first the picture answers, then come the sound and the full screen, which take a slow phone a third of a second: browsers allow both for some seconds after a tap. Only Apple's want the sound to begin inside it
-    if (apple) loud(); after(function () { if (!apple) loud(); try { blow(T.ac); } catch (e) { /* no sound here */ } if (phone && turns) wide(); });
+    if (apple) loud(); after(function () { if (!apple) loud(); try { if (!directRide) blow(T.ac); } catch (e) { /* no sound here */ } if (phone && turns) wide(); });
   }
   var apple = /^Apple/.test(navigator.vendor || '');
   function loud() { sound(); try { T.ac.resume().catch(function () { /* nothing to play it with just now */ }); } catch (e) { /* no sound here */ } }
@@ -112,7 +115,7 @@
     '@keyframes jtp{0%{transform:translate3d(0,0,0) scale(.2);opacity:0}30%{opacity:.75}45%{transform:translate3d(calc(var(--a)*.2),calc(var(--b)*.2),0) scale(.7)}72%{opacity:.95}100%{transform:translate3d(var(--a),var(--b),0) scale(3.4);opacity:0}}' +
     '#jt .late{position:absolute;left:0;right:0;bottom:13vh;text-align:center;font-weight:700;font-size:clamp(17px,1.4vw,21px);opacity:0;transition:opacity .3s}#jt.dive .late{animation:jtl .8s ease 5s both}@keyframes jtl{from{opacity:0}to{opacity:1}}' +
     '@media (max-aspect-ratio:3/4){#jt h1{font-size:14.2vw}#jt .in{top:14vh}#jt .sun{left:78%}}@media (max-height:480px){#jt h1{font-size:15vh}#jt .in{top:max(8vh,env(safe-area-inset-top))}#jt .st{margin-top:3.6vh}#jt button{padding:.82em 1.1em .76em 1.25em}}' +
-    '#jt.turn .st{visibility:hidden}#jt.go .sky{opacity:0}#jt.go h1{opacity:0}#jt.go .st{opacity:0}#jt.go button{pointer-events:none}#jt.dive.go .sky{visibility:hidden}#jt.dive.go .fog{opacity:0;transition:opacity 1s cubic-bezier(.3,0,.6,1)}#jt.dive.go .late{visibility:hidden}' + (calm ? '#jt *{animation:none!important}#jt.dive h1,#jt.dive .sun,#jt.dive canvas{scale:none!important}#jt.dive .late{opacity:1}' : '');
+    '#jt.turn .st{visibility:hidden}#jt.go .sky{opacity:0}#jt.go h1{opacity:0}#jt.go .st{opacity:0}#jt.go button{pointer-events:none}#jt.dive.go .sky{visibility:hidden}#jt.dive.go .fog{opacity:0;transition:opacity 1s cubic-bezier(.3,0,.6,1)}#jt.dive.go .late{visibility:hidden}' + (calm || directRide ? '#jt *{animation:none!important}#jt.dive h1,#jt.dive .sun,#jt.dive canvas{scale:none!important}#jt.dive .late{opacity:1}' : '');
   document.head.appendChild(css);
   var el = document.createElement('div'); el.id = 'jt'; el.innerHTML = '<div class="sky"><div class="sun"></div><canvas class="back"></canvas><canvas class="f1"></canvas><canvas class="f2"></canvas></div><div class="fog"></div><div class="in"><h1><b>Ride Around</b> San Francisco</h1><div class="st"><button type="button">' + S('Drop me in SF') + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.5 12.5 12 19l6.5-6.5"/></svg></button><span>' + S('Better with the sound on') + '</span></div></div><div class="late">' + S('The fog is lifting') + '</div>'; el.querySelector('button').onclick = press; el.querySelector('button').onpointerdown = function (e) { if (e.pointerType === 'mouse' && !e.button && !robot) sound(); }; T.el = el;
   var brands = D.createElement('div');
@@ -154,7 +157,7 @@
       var c = D.createElement('i'), q = c.style, l = []; for (var n = 0; n < 9; n++) { var a = rnd() * 6.283, d = Math.sqrt(rnd()), y = 50 + Math.sin(a) * d * 17, r = 11 + (1 - d) * 9 * rnd(), up = y < 50, t = k % 2 ? up ? '222,222,217' : '184,193,196' : up ? '255,250,238' : '238,227,209'; l.push('radial-gradient(circle at ' + (50 + Math.cos(a) * d * 22).toFixed(1) + '% ' + y.toFixed(1) + '%,rgba(' + t + ',.5) 0,rgba(' + t + ',.36) ' + (r * .32).toFixed(1) + 'vmax,rgba(' + t + ',.13) ' + (r * .66).toFixed(1) + 'vmax,rgba(' + t + ',0) ' + r.toFixed(1) + 'vmax)'); }
       q.background = l.join(','); q.left = 58 + v[0] + '%'; q.top = 46 + v[1] + '%'; q.setProperty('--a', v[2] + 'vmax'); q.setProperty('--b', v[3] * .8 + 'vmax'); q.animationDelay = .1 + k * .16 + 's'; box.appendChild(c); });
   }
-  paint(); if (!calm) heaps(); var soon = 0; addEventListener('resize', function () { clearTimeout(soon); if (standing && !T.pressed) soon = setTimeout(function () { if (standing && !T.pressed) paint(); }, 120); /* in the dive nobody sees it any more */ });
+  paint(); if (!calm && !directRide) heaps(); var soon = 0; addEventListener('resize', function () { clearTimeout(soon); if (standing && !T.pressed) soon = setTimeout(function () { if (standing && !T.pressed) paint(); }, 120); /* in the dive nobody sees it any more */ });
   var at = 0; T.progress = function (p) { if (p > at) { at = p; sun.style.transform = 'translateY(' + -34 * p + 'vh)'; } };
   T.leave = function (quick) { standing = false; rule(); if (quick) { el.style.transition = 'opacity .5s'; el.style.opacity = 0; } el.classList.add('go'); setTimeout(function () { el.remove(); }, quick ? 600 : 1300); };
   if (robot) press(); rule(); requestAnimationFrame(function () { T.progress(.12); });

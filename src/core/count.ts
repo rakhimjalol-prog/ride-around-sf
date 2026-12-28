@@ -29,7 +29,7 @@ export function counting(ctx: Ctx) {
   let idle = 0; const start = () => { stage = 'flight'; idle = tenth(c.start?.idle ?? 0); count('flight_started', { wait_s: seconds(), at_the_button_s: idle }); }; if (c.staged) { stage = 'title'; count('flight_loaded', { wait_s: seconds(), engine: engine() }); if (c.start) start(); else ctx.on('start', start); }
   ctx.on('journey', (s: string) => {
     state = s; if (s === 'map' && begun) once('use:map'); if (s === 'pause' && begun && !document.hidden) once('use:pause'); if (s !== 'ride' || begun || !c.staged) return;
-    begun = true; stage = 'ride'; third = c.eyes?.third; odo = ctx.ride.odo; tier = ctx.quality; count('ride_started', { wait_s: tenth(seconds() - idle), flight: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'watched', quality: ctx.quality, engine: engine(), touch });
+    begun = true; stage = 'ride'; third = c.eyes?.third; odo = ctx.ride.odo; tier = ctx.quality; count('ride_started', { wait_s: tenth(seconds() - idle), flight: begin()?.directRide || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'watched', quality: ctx.quality, engine: engine(), touch });
     ended = () => count('ride_ended', { minutes: tenth(ridden / 60), miles: tenth(way / MILE), minutes_on_foot: tenth(walked / 60), top_mph: Math.round(top * 2.23694), neighborhoods: areas.size, stories, photos, hits, fps: looks ? Math.round(sum / looks) : 0, quality: ctx.quality, touch });
   });
   // once a second: minutes and miles in which the wheels turn, minutes on foot, the neighborhood, the pictures
