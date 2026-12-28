@@ -6,7 +6,8 @@
 /* ---- riding: as little as possible over the city. The dial and the street stand in the upper left corner, the speed in the lower right one, a key or two in the lower left one while they are new. */
 .j-hud { position: absolute; inset: 0; opacity: 0; transition: opacity .7s; }
 .j.ride .j-hud { opacity: 1; }
-.j-hud::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 430px 190px at 0 0, rgba(16, 30, 33, .42), rgba(16, 30, 33, 0)), radial-gradient(ellipse 210px 130px at 100% 100%, rgba(16, 30, 33, .3), rgba(16, 30, 33, 0)); }
+/* Shade the whole viewport. Only the controls move inward for Mirai’s fullscreen button. */
+.j-hud::before { content: ''; position: fixed; pointer-events: none; inset: 0; background: radial-gradient(ellipse 430px 190px at 0 0, rgba(16, 30, 33, .42), rgba(16, 30, 33, 0)), radial-gradient(ellipse 210px 130px at 100% 100%, rgba(16, 30, 33, .3), rgba(16, 30, 33, 0)); }
 .j-col { position: absolute; left: var(--l); top: var(--t); display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .j-here { display: flex; align-items: center; gap: 14px; }
 .j-where { max-width: min(400px, 40vw); text-shadow: 0 1px 10px rgba(16, 30, 33, .55), 0 0 2px rgba(16, 30, 33, .5); }
@@ -202,7 +203,8 @@ button.j-pad { background: rgba(23, 41, 44, .55); }
 .j-flash { position: absolute; inset: 0; background: #fffaf0; opacity: 0; pointer-events: none; }
 .j-flash.go { animation: j-flash .5s ease-out; }
 @keyframes j-flash { from { opacity: .85; } to { opacity: 0; } }
-.j-fog { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .45s ease; background: radial-gradient(ellipse at 50% 60%, #efe9de, #cfd5d3); }
+/* Cover the viewport even when Mirai insets #ui for the fullscreen exit button. */
+.j-fog { position: fixed; inset: 0; opacity: 0; pointer-events: none; transition: opacity .45s ease; background: radial-gradient(ellipse at 50% 60%, #efe9de, #cfd5d3); }
 .j-fog.on { opacity: 1; }
 
 @media (max-width: 760px) {

@@ -73,7 +73,8 @@ function hold(dt: number) {
     c.start = { idle: T && there ? Math.max(0, T.pressed - there) / 1000 : 0 };
     c.emit('start');
     c.titled = false;
-    cut();
+    // Keep the full-screen loading message until the street is ready. The controls can be inset.
+    waitForStreet(now, () => T?.leave(true));
     return;
   }
   if (c.here || TOUR && c.flyable) void air.load(new URL('sound/', document.baseURI).href); if (T?.pressed && T.ac) { if (!air.on) { air.start(T.ac, settings.volume); T.hush?.(); } air.fly(Math.min(1.9, (now - T.pressed) / 1000), 260, 90, LENGTH); } if (begun || !there || !on || T?.up || T && !T.none && now - T.pressed < (calm ? 3000 : DIVE)) return;
@@ -83,8 +84,32 @@ function hold(dt: number) {
 const land = () => { if (begun < 1 || begun > 2 || after || !(ctx as any).here) return; begun = 3; cut(); };
 /** A phone held upright: everything waits until it is turned, early.js shows how. Before the flight only `hold` minds. */
 let left: State = 'ride'; function turned(up: boolean) { if (up) { if (state !== 'ride' && (state !== 'fly' || begun < 1 && !plain)) return; left = state; go('turn'); air.hush(true); } else if (state === 'turn') { go(left); air.hush(false); } }
+/** Draw a few frames behind the cover before revealing the street. */
+function waitForStreet(t0: number, reveal: () => void, then?: () => void) {
+  const c = ctx as any;
+  c.curtain = true;
+  then?.();
+  flight = null;
+  lens(0);
+  let clear = 0;
+  ctx.cameraman = () => {
+    if (still()) return;
+    const settled = ready();
+    eyes(ctx);
+    if ((settled || c.here && performance.now() - t0 > 20000) && ++clear > 4) {
+      c.curtain = false;
+      ride();
+      reveal();
+    }
+  };
+}
 /** Lands at once: through a bank of fog. */
-function cut(then?: () => void) { fog.classList.add('on'); title()?.leave(true); const t0 = performance.now(); let clear = 0; setTimeout(() => { const c = ctx as any; c.curtain = true; then?.(); flight = null; lens(0); const wait = () => { if (still()) return; ready(); eyes(ctx); if ((ready() || c.here && performance.now() - t0 > 20000) && ++clear > 4) { c.curtain = false; ctx.cameraman = null; fog.classList.remove('on'); ride(); } }; ctx.cameraman = wait; }, 460); }
+function cut(then?: () => void) {
+  fog.classList.add('on');
+  title()?.leave(true);
+  const t0 = performance.now();
+  setTimeout(() => waitForStreet(t0, () => fog.classList.remove('on'), then), 460);
+}
 /** A ride in a car is skipped (features/cab): fog, and when the land around `at` stands, `then`. The picture stays closed until what `then` has put there has been drawn a few times. False: not now. */
 function veil(at: { x: number; z: number }, then: () => void, eye: () => { x: number; z: number } | null): boolean {
   if (state !== 'ride') return false; fog.classList.add('on'); hud.hush(); setTimeout(() => {
