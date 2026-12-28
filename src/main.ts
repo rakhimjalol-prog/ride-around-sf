@@ -33,7 +33,18 @@ async function boot() {
   const loading = load(fly ? names.filter(n => FLIGHT.includes(n)) : names);
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: params.get('aa') !== '0' && !spare.on, powerPreference: 'high-performance', forceWebGL: params.has('webgl'), reversedDepthBuffer: !params.has('webgl') && 'gpu' in navigator } as any); losing(renderer, quality); renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1;
   /** The picture fills the window, from the first moment on: a phone is turned while all of the below still loads. Looked at again and again, not only when told: Safari changes the room it gives a page without a word. */
-  let wide = 0, high = 0, turned = () => {}; const fit = () => { if (innerWidth === wide && innerHeight === high) return; wide = innerWidth; high = innerHeight; renderer.setSize(wide, high); turned(); }; addEventListener('resize', fit); fit();
+  let wide = 0, high = 0, turned = () => {};
+  const fit = () => {
+    const width = guess.small ? canvas.clientWidth : innerWidth, height = guess.small ? canvas.clientHeight : innerHeight;
+    if (!width || !height || width === wide && height === high) return;
+    wide = width; high = height;
+    // Leave mobile CSS at 100% so a growing iframe fills immediately, even before window.resize.
+    renderer.setSize(wide, high, !guess.small);
+    turned();
+  };
+  addEventListener('resize', fit);
+  if (guess.small && typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(canvas);
+  fit();
   const base = new URL('world/', document.baseURI).href; const [index, graph, far] = await Promise.all([part('index', json(base + 'index.json')), part('graph', Graph.load(base + 'graph.bin')), part('distance', loadPacked(base + 'far.bin')), part('card', renderer.init())]); if (begin()) begin()!.engine = (renderer as any).backend.isWebGPUBackend ? 'webgpu' : 'webgl2'; spill(renderer);
   index.tiles = index.tiles.filter(keepTile);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(settings.fov, wide / high, .08, 40000), heard = new Map<string, ((v?: any) => void)[]>(), waits: Promise<any>[] = []; let whose = ''; scene.matrixWorldAutoUpdate = false;
