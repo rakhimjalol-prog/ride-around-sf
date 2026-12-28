@@ -20,6 +20,7 @@ export class Ride {
   constructor(private ctx: Ctx) {}
   hatch?: { front: number; rear: number; len: number; wide: number; r: number };
   car = false;
+  scooterPending = false;
   indicator: -1 | 0 | 1 = 0;
   lights: 'auto' | 'on' | 'off' = 'auto';
   parked = false;
@@ -31,6 +32,7 @@ export class Ride {
   spin = 0;
 
   switchVehicle() {
+    if (this.car && this.scooterPending) return false;
     if (!this.hatch || this.locked || this.ctx.foot?.on || this.ctx.foot?.act || Math.abs(this.speed) > .25) return false;
     this.car = !this.car;
     this.parked = this.practiceFog = false; this.indicator = 0; this.lights = 'auto';

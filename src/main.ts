@@ -25,8 +25,9 @@ async function boot() {
   const params = picture(new URLSearchParams(location.search)), t0 = performance.now(), canvas = document.getElementById('view') as HTMLCanvasElement, ui = document.getElementById('ui')!, only = params.get('only')?.split(',') ?? null, skip = params.get('skip')?.split(',') ?? [];
   const names = Object.keys(found).map(p => p.split('/').at(-2)!).filter(n => (!only || only.includes(n)) && !skip.includes(n)).sort((a, b) => (FIRST.indexOf(a) + 1 || 99) - (FIRST.indexOf(b) + 1 || 99) || a.localeCompare(b));
   const guess = await first(params), quality = guess.made; lean.on = guess.small && quality === 'low'; if (guess.small) mobileTier();
-  // Without the flight the car must be available when the street opens.
-  const lastFeatures = begin()?.directRide ? LAST.filter(n => n !== 'cars') : LAST;
+  // Direct starts need the car with the street. During the fly-in it loads on the descent.
+  const carStart = names.includes('cars') && params.get('vehicle') !== 'scooter';
+  const lastFeatures = carStart ? [...(begin()?.directRide ? [] : ['cars']), 'rider', ...LAST.slice(1)] : LAST;
   if (quality === 'low') { sparing(params); if (spare.on) for (const n of ['wear', 'tags']) if (names.includes(n)) names.splice(names.indexOf(n), 1); /* litter and paint on walls: the least missed */ } suit();
   // in stages: first what the opening flight shows, then the city around the landing place, at last people and sounds. A picture taken by a tool (?at, ?ll, ?shot) gets everything at once
   const fly = names.includes('journey') && !['at', 'll', 'shot'].some(k => params.has(k)), features: Feature[] = [], order = (f: Feature) => names.indexOf(f.name), load = async (list: string[]) => { await words; const got: Feature[] = []; await Promise.all(list.map(n => part(`${n}_code`, code(found[`./features/${n}/index.ts`])).then((m: any) => { got.push(m.feature); }, e => { console.error(`feature ${n}: index.ts does not load`, e); if (NEEDED.includes(n)) begin()?.fail(e); }))); got.sort((a, b) => list.indexOf(a.name) - list.indexOf(b.name)); features.push(...got); features.sort((a, b) => order(a) - order(b)); return got; };
@@ -52,6 +53,7 @@ async function boot() {
     wait: (p: Promise<any>) => { waits.push(part(whose ? `${whose}_files` : 'files', p).catch(e => console.error('waiting for', e))); }, on: (e: string, f: any) => { heard.get(e)?.push(f) ?? heard.set(e, [f]); }, emit: (e: string, v?: any) => { for (const f of heard.get(e) ?? []) try { f(v); } catch (x) { console.error('on', e, x); } } } as unknown as Ctx & { render: () => void; far: any };
   turned = () => { camera.aspect = wide / high; camera.updateProjectionMatrix(); ctx.emit('resize'); }; if (fly) { ctx.on('start', () => begin()?.wait('landing')); ctx.on('journey', (s: string) => { if (s === 'ride') begin()?.here(); }); }
   ctx.input = new Input(canvas, free => ctx.emit('mouse', free)); ctx.ride = new Ride(ctx);
+  ctx.ride.scooterPending = fly && carStart && names.includes('rider');
   ctx.world = new World(ctx, features, index, only || skip.length || spare.on ? names : null); const q = far.meta.hills; ctx.world.hills = { a: far.a.hills, w: q[0], h: q[1], s: q[2], x0: q[3], z0: q[4] }; const governor = new Governor(ctx, guess); scene.add(ctx.world.root); if (fly) for (const n of lastFeatures) if (names.includes(n)) ctx.world.late.add(n); const eyes = new Eyes(); (ctx as any).eyes = eyes; ctx.foot = new Foot(ctx); const warm = new Warm(ctx); Object.assign(ctx, { warm, governor, curtain: !fly, titled: fly, here: false, flyable: false, staged: fly });
   // where to start: ?at=x,z[,yaw in degrees] exactly there, or ?ll=lat,lon[,yaw] in the lane of the nearest street; ?eye=metres floats there; ?tilt=degrees
   const at = params.get('at')?.split(',').map(Number) ?? (params.get('ll') ? (([la, lo, y]) => [(lo - index.origin[0]) * index.k[0], -(la - index.origin[1]) * index.k[1], y])(params.get('ll')!.split(',').map(Number)) : [1465, -2905, 172]); 
@@ -65,7 +67,23 @@ async function boot() {
   /** Sets features up: all at once, or while one flies, one start a picture and no more than three waiting for their files, so that the line serves them in turn and not all of them last. */
   const enter = async (list: Feature[], slow: boolean) => { if (!slow) return void await Promise.all(list.map(start)); const q = [...list]; await Promise.all([0, 1, 2].map(async () => { for (let f; f = q.shift();) { await nap(); woke = performance.now(); const own = await start(f); if (q.length && !state.curtain && !state.titled) await Promise.all(own); } })); };
   const rank = (n: string) => (STREET.indexOf(n) + 99) % 99, mark = (n: string) => { performance.mark(`scoot ${n}`); note('loaded', { to: n }); };
-  let all = false; await enter(await loading, fly); mark('sky'); const rest = (async () => { const first = Promise.all(waits).then(() => { (ctx as any).sent = warm.since(); state.flyable = true; mark('flyable'); begin()?.clear(); counting(ctx); }); if (!fly) await first; else await enter(await load(names.filter(n => !FLIGHT.includes(n) && !lastFeatures.includes(n)).sort((a, b) => rank(a) - rank(b))), true); await first; ctx.world.open = true; if (!fly) ctx.world.wide = true; mark('open'); await Promise.all(waits); ctx.world.wide = state.here = true; mark('here'); begin()?.clear(true); if (!fly) begin()?.here(); if (fly) await enter(await load(lastFeatures.filter(n => names.includes(n))), true); await Promise.all(waits); all = true; })();
+  let all = false;
+  await enter(await loading, fly);
+  mark('sky');
+  const rest = (async () => {
+    const first = Promise.all(waits).then(() => {
+      (ctx as any).sent = warm.since(); state.flyable = true; mark('flyable'); begin()?.clear(); counting(ctx);
+    });
+    if (fly) await enter(await load(names.filter(n => !FLIGHT.includes(n) && !lastFeatures.includes(n)).sort((a, b) => rank(a) - rank(b))), true);
+    await first;
+    ctx.world.open = true; if (!fly) ctx.world.wide = true; mark('open');
+    await Promise.all(waits);
+    ctx.world.wide = state.here = true; mark('here'); begin()?.clear(true);
+    if (!fly) begin()?.here();
+    if (fly) await enter(await load(lastFeatures.filter(n => names.includes(n))), true);
+    await Promise.all(waits);
+    all = true;
+  })();
   if (!features.some(f => f.name === 'light')) { const l = new THREE.DirectionalLight(0xfff1dd, 3.2); l.position.copy(sun).multiplyScalar(100); scene.add(l, new THREE.HemisphereLight(0xbcd3ee, 0x8d8577, 1.5)); scene.background = new THREE.Color(0xa9bccb); scene.fog = new THREE.Fog(0xa9bccb, 600, 14000); }
   turned();
   let last = performance.now(), landed = false, frames = 0, look = { x: ctx.ride.x, z: ctx.ride.z }; const times: number[] = [], more = (dt: number) => { for (const f of live) f.step?.(dt, ctx); };
